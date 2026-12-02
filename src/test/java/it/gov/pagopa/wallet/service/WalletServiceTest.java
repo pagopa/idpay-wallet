@@ -156,6 +156,8 @@ class WalletServiceTest {
     private static final LocalDate TEST_DATE_ONLY_DATE = LocalDate.now();
     private static final LocalDate TEST_END_DATE = LocalDate.now().plusDays(2);
     private static final Long TEST_AMOUNT = 200L;
+    private static final Long TEST_INITIAL_AMOUNT = 300L;
+    private static final Long TEST_RESIDUAL_AMOUNT = 100L;
     private static final Long TEST_ACCRUED = 4000L;
     private static final Long TEST_REFUNDED = 0L;
     private static final String STATUS_ACTIVE = "ACTIVE";
@@ -192,6 +194,7 @@ class WalletServiceTest {
                     .acceptanceDate(TEST_DATE)
                     .status(WalletStatus.NOT_REFUNDABLE.name())
                     .initiativeEndDate(TEST_DATE_ONLY_DATE)
+                    .initialAmountCents(TEST_INITIAL_AMOUNT)
                     .amountCents(TEST_AMOUNT)
                     .accruedCents(TEST_ACCRUED)
                     .refundedCents(TEST_REFUNDED)
@@ -515,6 +518,7 @@ class WalletServiceTest {
                     .userId(USER_ID)
                     .channel("QRCODE")
                     .status("AUTHORIZED")
+                    .voucherAmountCents(250L)
                     .rewards(Map.of(INITIATIVE_ID, REWARD_DTO))
                     .build();
 
@@ -622,6 +626,7 @@ class WalletServiceTest {
                 .acceptanceDate(TEST_DATE)
                 .status(WalletStatus.NOT_REFUNDABLE.name())
                 .initiativeEndDate(TEST_DATE_ONLY_DATE)
+                .initialAmountCents(TEST_INITIAL_AMOUNT)
                 .amountCents(TEST_AMOUNT)
                 .accruedCents(TEST_ACCRUED)
                 .refundedCents(TEST_REFUNDED)
@@ -1596,6 +1601,9 @@ class WalletServiceTest {
         walletService.processTransaction(MessageBuilder.withPayload(
                 objectMapper.writeValueAsString(REWARD_TRX_DTO_REWARDED)).build());
 
+        Mockito.verify(walletUpdatesRepositoryMock).rewardTransaction(
+                Mockito.eq(INITIATIVE_ID), Mockito.eq(USER_ID), any(),
+                Mockito.eq(TEST_RESIDUAL_AMOUNT), Mockito.eq(TEST_AMOUNT), Mockito.eq(TEST_VERSION));
         Mockito.verify(timelineProducer, Mockito.times(1)).sendEvent(any());
     }
 
@@ -1716,6 +1724,9 @@ class WalletServiceTest {
         walletService.processTransaction(MessageBuilder.withPayload(objectMapper.writeValueAsString(
                 REWARD_TRX_DTO_SYNC_AUTHORIZED)).build());
 
+        Mockito.verify(walletUpdatesRepositoryMock).rewardTransaction(
+                Mockito.eq(INITIATIVE_ID), Mockito.eq(USER_ID), any(),
+                Mockito.eq(TEST_RESIDUAL_AMOUNT), Mockito.eq(TEST_AMOUNT), Mockito.eq(TEST_VERSION));
         Mockito.verify(timelineProducer, Mockito.times(1)).sendEvent(any());
     }
 
@@ -1746,6 +1757,9 @@ class WalletServiceTest {
         walletService.processTransaction(MessageBuilder.withPayload(
                 objectMapper.writeValueAsString(REWARD_TRX_DTO_REWARDED)).build());
 
+        Mockito.verify(walletUpdatesRepositoryMock).rewardFamilyTransaction(
+                Mockito.eq(INITIATIVE_ID), Mockito.eq(FAMILY_ID), any(),
+                Mockito.eq(TEST_RESIDUAL_AMOUNT), Mockito.eq(TEST_VERSION));
         Mockito.verify(timelineProducer).sendEvent(any());
     }
 
