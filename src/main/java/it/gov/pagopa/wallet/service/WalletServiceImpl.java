@@ -959,13 +959,12 @@ public class WalletServiceImpl implements WalletService {
               userWallet.getFamilyId(),
               counters.getTotalRewardCents());
 
-      Long budgetCents = rewardTransactionDTO.getVoucherAmountCents() != null ? rewardTransactionDTO.getVoucherAmountCents() : counters.getInitiativeBudgetCents();
       boolean updateResult =
               walletUpdatesRepository.rewardFamilyTransaction(
                       initiativeId,
                       userWallet.getFamilyId(),
                       rewardTransactionDTO.getElaborationDateTime(),
-                      budgetCents - counters.getTotalRewardCents(),
+                      userWallet.getInitialAmountCents() - counters.getTotalRewardCents(),
                       counters.getVersion());
 
       if (!updateResult) {
@@ -992,11 +991,10 @@ public class WalletServiceImpl implements WalletService {
 
   private void rewardUserTransaction(String initiativeId, RewardTransactionDTO rewardTransactionDTO, Counters counters, Wallet userWallet) {
     if(userWallet.getCounterVersion() < counters.getVersion()) {
-      Long budgetCents = rewardTransactionDTO.getVoucherAmountCents() != null ? rewardTransactionDTO.getVoucherAmountCents() : counters.getInitiativeBudgetCents();
       walletUpdatesRepository.rewardTransaction(initiativeId,
               rewardTransactionDTO.getUserId(),
               rewardTransactionDTO.getElaborationDateTime(),
-              budgetCents - counters.getTotalRewardCents(),
+              userWallet.getInitialAmountCents() - counters.getTotalRewardCents(),
               counters.getTotalRewardCents(),
               counters.getVersion());
     }
