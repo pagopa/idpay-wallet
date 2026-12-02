@@ -1601,7 +1601,7 @@ class WalletServiceTest {
         walletService.processTransaction(MessageBuilder.withPayload(
                 objectMapper.writeValueAsString(REWARD_TRX_DTO_REWARDED)).build());
 
-        Mockito.verify(walletUpdatesRepositoryMock).rewardTransaction(
+        verify(walletUpdatesRepositoryMock).rewardTransaction(
                 Mockito.eq(INITIATIVE_ID), Mockito.eq(USER_ID), any(),
                 Mockito.eq(TEST_RESIDUAL_AMOUNT), Mockito.eq(TEST_AMOUNT), Mockito.eq(TEST_VERSION));
         Mockito.verify(timelineProducer, Mockito.times(1)).sendEvent(any());
@@ -1724,7 +1724,7 @@ class WalletServiceTest {
         walletService.processTransaction(MessageBuilder.withPayload(objectMapper.writeValueAsString(
                 REWARD_TRX_DTO_SYNC_AUTHORIZED)).build());
 
-        Mockito.verify(walletUpdatesRepositoryMock).rewardTransaction(
+        verify(walletUpdatesRepositoryMock).rewardTransaction(
                 Mockito.eq(INITIATIVE_ID), Mockito.eq(USER_ID), any(),
                 Mockito.eq(TEST_RESIDUAL_AMOUNT), Mockito.eq(TEST_AMOUNT), Mockito.eq(TEST_VERSION));
         Mockito.verify(timelineProducer, Mockito.times(1)).sendEvent(any());
@@ -1757,7 +1757,7 @@ class WalletServiceTest {
         walletService.processTransaction(MessageBuilder.withPayload(
                 objectMapper.writeValueAsString(REWARD_TRX_DTO_REWARDED)).build());
 
-        Mockito.verify(walletUpdatesRepositoryMock).rewardFamilyTransaction(
+        verify(walletUpdatesRepositoryMock).rewardFamilyTransaction(
                 Mockito.eq(INITIATIVE_ID), Mockito.eq(FAMILY_ID), any(),
                 Mockito.eq(TEST_RESIDUAL_AMOUNT), Mockito.eq(TEST_VERSION));
         Mockito.verify(timelineProducer).sendEvent(any());
