@@ -10,4 +10,5 @@ import lombok.NoArgsConstructor;
 public class BeneficiaryCounterRequestDTO {
 
   private Long beneficiaryBudgetCents;
+  private String familyId;
 }

@@ -446,7 +446,7 @@ public class WalletServiceImpl implements WalletService {
 //        || WalletConstants.STATUS_JOINED.equals(evaluationDTO.getStatus())
     ) {
 
-      BeneficiaryCounterRequestDTO counterRequest = new BeneficiaryCounterRequestDTO(evaluationDTO.getBeneficiaryBudgetCents());
+      BeneficiaryCounterRequestDTO counterRequest = new BeneficiaryCounterRequestDTO(evaluationDTO.getBeneficiaryBudgetCents(), evaluationDTO.getFamilyId());
       rewardCalculatorRestConnector.createOnboardingCounters(
           sanitizedInitiativeId, sanitizedUserId, counterRequest);
 
