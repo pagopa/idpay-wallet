@@ -24,7 +24,7 @@ class RewardCalculatorRestClientTest {
 
   private static final String INITIATIVE_ID = "INITIATIVE_ID";
   private static final String USER_ID = "USER_ID";
-  private static final BeneficiaryCounterRequestDTO COUNTERS_REQUEST = new BeneficiaryCounterRequestDTO(10000L);
+  private static final BeneficiaryCounterRequestDTO COUNTERS_REQUEST = new BeneficiaryCounterRequestDTO(10000L, null);
 
   private RewardCalculatorRestClient restClient;
   private RewardCalculatorRestConnectorImpl restConnector;
