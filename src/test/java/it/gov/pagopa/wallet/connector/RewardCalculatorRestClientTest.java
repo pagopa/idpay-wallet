@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
+import it.gov.pagopa.wallet.dto.reward.BeneficiaryCounterRequestDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -23,6 +24,7 @@ class RewardCalculatorRestClientTest {
 
   private static final String INITIATIVE_ID = "INITIATIVE_ID";
   private static final String USER_ID = "USER_ID";
+  private static final BeneficiaryCounterRequestDTO COUNTERS_REQUEST = new BeneficiaryCounterRequestDTO(10000L);
 
   private RewardCalculatorRestClient restClient;
   private RewardCalculatorRestConnectorImpl restConnector;
@@ -35,10 +37,10 @@ class RewardCalculatorRestClientTest {
 
   @Test
   void createOnboardingCounters_success() {
-    doNothing().when(restClient).createOnboardingCounters(INITIATIVE_ID, USER_ID);
+    doNothing().when(restClient).createOnboardingCounters(INITIATIVE_ID, USER_ID,  COUNTERS_REQUEST);
 
-    assertDoesNotThrow(() -> restConnector.createOnboardingCounters(INITIATIVE_ID, USER_ID));
-    verify(restClient, times(1)).createOnboardingCounters(INITIATIVE_ID, USER_ID);
+    assertDoesNotThrow(() -> restConnector.createOnboardingCounters(INITIATIVE_ID, USER_ID, COUNTERS_REQUEST));
+    verify(restClient, times(1)).createOnboardingCounters(INITIATIVE_ID, USER_ID, COUNTERS_REQUEST);
   }
 
   @Test
@@ -54,9 +56,9 @@ class RewardCalculatorRestClientTest {
             .build()
     );
 
-    doThrow(feign500).when(restClient).createOnboardingCounters(INITIATIVE_ID, USER_ID);
+    doThrow(feign500).when(restClient).createOnboardingCounters(INITIATIVE_ID, USER_ID, COUNTERS_REQUEST);
 
     assertThrows(RewardCalculatorInvocationException.class,
-        () -> restConnector.createOnboardingCounters(INITIATIVE_ID, USER_ID));
+        () -> restConnector.createOnboardingCounters(INITIATIVE_ID, USER_ID, COUNTERS_REQUEST));
   }
 }
