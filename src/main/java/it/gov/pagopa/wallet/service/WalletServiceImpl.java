@@ -1,6 +1,9 @@
 package it.gov.pagopa.wallet.service;
 
 import it.gov.pagopa.common.web.exception.ServiceException;
+import it.gov.pagopa.wallet.config.BarcodeBudgetOwnershipProperties;
+import it.gov.pagopa.wallet.config.BarcodeBudgetOwnershipProperties.Initiative;
+import it.gov.pagopa.wallet.config.BarcodeBudgetOwnershipProperties.Owner;
 import it.gov.pagopa.wallet.connector.InitiativeRestConnector;
 import it.gov.pagopa.wallet.connector.OnboardingRestConnector;
 import it.gov.pagopa.wallet.connector.PaymentInstrumentRestConnector;
@@ -12,6 +15,7 @@ import it.gov.pagopa.wallet.dto.mapper.TimelineMapper;
 import it.gov.pagopa.wallet.dto.mapper.WalletMapper;
 import it.gov.pagopa.wallet.dto.initiative.InitiativeDTO;
 import it.gov.pagopa.wallet.dto.initiative.InitiativeGeneralDTO;
+import it.gov.pagopa.wallet.dto.payment.BarcodeBudgetInitializationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeCreationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeEnrichedResponse;
 import it.gov.pagopa.wallet.dto.reward.BeneficiaryCounterRequestDTO;
@@ -68,6 +72,7 @@ public class WalletServiceImpl implements WalletService {
   private final PaymentInstrumentRestConnector paymentInstrumentRestConnector;
   private final RewardCalculatorRestConnector rewardCalculatorRestConnector;
   private final PaymentRestConnector paymentRestConnector;
+  private final BarcodeBudgetOwnershipProperties barcodeBudgetOwnership;
   private final OnboardingRestConnector onboardingRestConnector;
   private final InitiativeRestConnector initiativeRestConnector;
   private final IbanProducer ibanProducer;
@@ -95,6 +100,7 @@ public class WalletServiceImpl implements WalletService {
                              PaymentInstrumentRestConnector paymentInstrumentRestConnector,
                              RewardCalculatorRestConnector rewardCalculatorRestConnector,
                              PaymentRestConnector  paymentRestConnector,
+                             BarcodeBudgetOwnershipProperties barcodeBudgetOwnership,
                              OnboardingRestConnector onboardingRestConnector,
                              InitiativeRestConnector initiativeRestConnector,
                              IbanProducer ibanProducer,
@@ -120,6 +126,7 @@ public class WalletServiceImpl implements WalletService {
     this.paymentInstrumentRestConnector = paymentInstrumentRestConnector;
     this.rewardCalculatorRestConnector = rewardCalculatorRestConnector;
     this.paymentRestConnector = paymentRestConnector;
+    this.barcodeBudgetOwnership = barcodeBudgetOwnership;
     this.onboardingRestConnector = onboardingRestConnector;
     this.initiativeRestConnector = initiativeRestConnector;
     this.ibanProducer = ibanProducer;
@@ -425,14 +432,7 @@ public class WalletServiceImpl implements WalletService {
 
   @Override
   public void createWallet(EvaluationDTO evaluationDTO) {
-    String sanitizedUserId = sanitizeString(evaluationDTO.getUserId());
-    String sanitizedInitiativeId = sanitizeString(evaluationDTO.getInitiativeId());
-    String sanitizedStatus = sanitizeString(evaluationDTO.getStatus());
-    log.info(
-        "[CREATE_WALLET] EvaluationDTO received. userId: {}; initiativeId: {}; status: {}",
-        sanitizedUserId,
-        sanitizedInitiativeId,
-        sanitizedStatus);
+    log.info("[CREATE_WALLET] EvaluationDTO received");
 
     long startTime = System.currentTimeMillis();
 
@@ -446,11 +446,8 @@ public class WalletServiceImpl implements WalletService {
 //        || WalletConstants.STATUS_JOINED.equals(evaluationDTO.getStatus())
     ) {
 
-      BeneficiaryCounterRequestDTO counterRequest = new BeneficiaryCounterRequestDTO(evaluationDTO.getBeneficiaryBudgetCents(), evaluationDTO.getFamilyId());
-      rewardCalculatorRestConnector.createOnboardingCounters(
-          sanitizedInitiativeId, sanitizedUserId, counterRequest);
-
       Wallet wallet = walletMapper.map(evaluationDTO);
+      initializeOnboardingGrant(evaluationDTO);
 
       /**  commened to avoid rewrite due o he re-onboarding
       if (evaluationDTO.getFamilyId() != null) {
@@ -490,6 +487,34 @@ public class WalletServiceImpl implements WalletService {
     }
 
     performanceLog(startTime, "CREATE_WALLET");
+  }
+
+  private void initializeOnboardingGrant(EvaluationDTO evaluation) {
+    String initiativeId = evaluation.getInitiativeId();
+    String userId = evaluation.getUserId();
+    switch (getBudgetOwner(initiativeId)) {
+      case PAYMENT -> paymentRestConnector.initializeBarcodeBudget(
+          new BarcodeBudgetInitializationRequest(initiativeId, userId, evaluation.getFamilyId(),
+              evaluation.getBeneficiaryBudgetCents()));
+      case CALCULATOR -> rewardCalculatorRestConnector.createOnboardingCounters(
+          sanitizeString(initiativeId), sanitizeString(userId),
+          new BeneficiaryCounterRequestDTO(
+              evaluation.getBeneficiaryBudgetCents(), evaluation.getFamilyId()));
+    }
+  }
+
+  private Owner getBudgetOwner(String initiativeId) {
+    if (!barcodeBudgetOwnership.enabled()) {
+      return Owner.CALCULATOR;
+    }
+    Initiative classification = initiativeId == null
+        ? null
+        : barcodeBudgetOwnership.initiatives().get(initiativeId);
+    if (classification == null) {
+      throw new ServiceException(
+          BARCODE_BUDGET_OWNER_UNCLASSIFIED, BARCODE_BUDGET_OWNER_UNCLASSIFIED_MSG);
+    }
+    return classification.owner();
   }
 
   @Override

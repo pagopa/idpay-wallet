@@ -1,5 +1,6 @@
 package it.gov.pagopa.wallet.service;
 
+import it.gov.pagopa.wallet.config.BarcodeBudgetOwnershipProperties;
 import it.gov.pagopa.common.config.ObjectMapperConfig;
 import it.gov.pagopa.wallet.connector.InitiativeRestConnector;
 import it.gov.pagopa.wallet.connector.OnboardingRestConnector;
@@ -55,6 +56,8 @@ import static org.mockito.ArgumentMatchers.anyString;
                 "app.delete.delayTime=1000"
         })
 class WalletServiceNoIbanFormalControlTest {
+    @MockitoBean
+    BarcodeBudgetOwnershipProperties barcodeBudgetOwnership;
 
     @MockitoBean
     IbanProducer ibanProducer;

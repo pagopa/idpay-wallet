@@ -5,10 +5,12 @@ import it.gov.pagopa.wallet.connector.OnboardingRestClient;
 import it.gov.pagopa.wallet.connector.PaymentInstrumentRestClient;
 import it.gov.pagopa.wallet.connector.PaymentRestClient;
 import it.gov.pagopa.wallet.connector.RewardCalculatorRestClient;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
+@EnableConfigurationProperties(BarcodeBudgetOwnershipProperties.class)
 @EnableFeignClients(
     clients = {
       PaymentInstrumentRestClient.class,
