@@ -14,6 +14,7 @@ import it.gov.pagopa.wallet.dto.initiative.InitiativeDTO;
 import it.gov.pagopa.wallet.dto.initiative.InitiativeGeneralDTO;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeCreationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeEnrichedResponse;
+import it.gov.pagopa.wallet.dto.reward.BeneficiaryCounterRequestDTO;
 import it.gov.pagopa.wallet.enums.BeneficiaryType;
 import it.gov.pagopa.wallet.enums.ChannelTransaction;
 import it.gov.pagopa.wallet.enums.SyncTrxStatus;
@@ -444,8 +445,10 @@ public class WalletServiceImpl implements WalletService {
     if (WalletConstants.STATUS_ONBOARDING_OK.equals(evaluationDTO.getStatus())
 //        || WalletConstants.STATUS_JOINED.equals(evaluationDTO.getStatus())
     ) {
+
+      BeneficiaryCounterRequestDTO counterRequest = new BeneficiaryCounterRequestDTO(evaluationDTO.getBeneficiaryBudgetCents(), evaluationDTO.getFamilyId());
       rewardCalculatorRestConnector.createOnboardingCounters(
-          sanitizedInitiativeId, sanitizedUserId);
+          sanitizedInitiativeId, sanitizedUserId, counterRequest);
 
       Wallet wallet = walletMapper.map(evaluationDTO);
 

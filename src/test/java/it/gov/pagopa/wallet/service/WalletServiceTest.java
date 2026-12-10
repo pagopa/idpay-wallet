@@ -11,6 +11,7 @@ import it.gov.pagopa.wallet.dto.initiative.InitiativeDTO;
 import it.gov.pagopa.wallet.dto.initiative.InitiativeGeneralDTO;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeCreationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeEnrichedResponse;
+import it.gov.pagopa.wallet.dto.reward.BeneficiaryCounterRequestDTO;
 import it.gov.pagopa.wallet.enums.*;
 import it.gov.pagopa.wallet.event.producer.ErrorProducer;
 import it.gov.pagopa.wallet.event.producer.IbanProducer;
@@ -1386,8 +1387,9 @@ class WalletServiceTest {
         walletService.createWallet(EVALUATION_ONBOARDING_OK);
         Mockito.verify(walletRepositoryMock, Mockito.times(1)).save(any());
         Mockito.verify(timelineProducer, Mockito.times(1)).sendEvent(any());
+        BeneficiaryCounterRequestDTO counterRequest = new BeneficiaryCounterRequestDTO(EVALUATION_ONBOARDING_OK.getBeneficiaryBudgetCents(), EVALUATION_ONBOARDING_OK.getFamilyId());
         Mockito.verify(rewardCalculatorRestConnector, Mockito.times(1))
-                .createOnboardingCounters(INITIATIVE_ID, USER_ID);
+                .createOnboardingCounters(INITIATIVE_ID, USER_ID, counterRequest);
     }
 
     @Test
@@ -1402,8 +1404,9 @@ class WalletServiceTest {
         Assertions.assertEquals(0, TEST_AMOUNT.compareTo(wallet.getAmountCents()));
         Mockito.verify(walletRepositoryMock).save(any(Wallet.class));
         Mockito.verify(timelineProducer).sendEvent(any());
+        BeneficiaryCounterRequestDTO counterRequest = new BeneficiaryCounterRequestDTO(EVALUATION_ONBOARDING_OK.getBeneficiaryBudgetCents(), EVALUATION_ONBOARDING_OK.getFamilyId());
         Mockito.verify(rewardCalculatorRestConnector, Mockito.times(1))
-                .createOnboardingCounters(INITIATIVE_ID, USER_ID);
+                .createOnboardingCounters(INITIATIVE_ID, USER_ID, counterRequest);
     }
 
     @Test
@@ -1434,8 +1437,9 @@ class WalletServiceTest {
         walletService.createWallet(OUTCOME_OK_DISCOUNT);
         Mockito.verify(walletRepositoryMock, Mockito.times(1)).save(any());
         Mockito.verify(timelineProducer, Mockito.times(1)).sendEvent(any());
+                BeneficiaryCounterRequestDTO counterRequest =  new BeneficiaryCounterRequestDTO(OUTCOME_OK_DISCOUNT.getBeneficiaryBudgetCents(), OUTCOME_OK_DISCOUNT.getFamilyId());
                 Mockito.verify(rewardCalculatorRestConnector, Mockito.times(1))
-                                .createOnboardingCounters(INITIATIVE_ID, USER_ID);
+                                .createOnboardingCounters(INITIATIVE_ID, USER_ID, counterRequest);
         assertEquals(testWallet.getStatus(), WalletStatus.REFUNDABLE.name());
     }
 
