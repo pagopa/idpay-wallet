@@ -65,8 +65,6 @@ public class WalletConstants {
     public static final String ERROR_ONBOARDING_INVOCATION_MSG = "An error occurred in the microservice onboarding";
     public static final String ERROR_PAYMENT_INSTRUMENT_INVOCATION_MSG = "An error occurred in the microservice payment instrument";
     public static final String ERROR_PAYMENT_INVOCATION_MSG = "An error occurred in the microservice payment";
-    public static final String ERROR_PAYMENT_BUDGET_TOKEN_MSG =
-        "Barcode budget initialization requires a dedicated Wallet token";
     public static final String ERROR_REWARD_CALCULATOR_INVOCATION_MSG = "An error occurred in the microservice reward calculator";
     public static final String ERROR_REMINDER_BATCH_MSG = "The reminder batch failed for the following initiatives: %s";
   }

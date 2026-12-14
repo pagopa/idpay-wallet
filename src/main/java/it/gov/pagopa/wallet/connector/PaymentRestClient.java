@@ -17,7 +17,6 @@ public interface PaymentRestClient {
       value = "/idpay/internal/payment/bar-code/budgets/initialize",
       consumes = MediaType.APPLICATION_JSON_VALUE)
   void initializeBarcodeBudget(
-      @RequestHeader("X-Wallet-Budget-Token") String walletToken,
       @RequestBody BarcodeBudgetInitializationRequest request);
 
     @PostMapping(

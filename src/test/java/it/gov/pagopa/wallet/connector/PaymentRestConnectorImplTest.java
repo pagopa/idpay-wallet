@@ -16,9 +16,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.Collections;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,15 +26,13 @@ import static org.mockito.Mockito.*;
 
 class PaymentRestConnectorImplTest {
 
-    private static final String TEST_TOKEN = Base64.getUrlEncoder().withoutPadding()
-            .encodeToString(new byte[32]);
     private PaymentRestClient paymentRestClient;
     private PaymentRestConnectorImpl connector;
 
     @BeforeEach
     void setUp() {
         paymentRestClient = Mockito.mock(PaymentRestClient.class);
-        connector = new PaymentRestConnectorImpl(paymentRestClient, TEST_TOKEN);
+        connector = new PaymentRestConnectorImpl(paymentRestClient);
     }
 
   @ParameterizedTest
@@ -44,13 +40,12 @@ class PaymentRestConnectorImplTest {
   void initializeBarcodeBudget_errorsUsePaymentInvocationPath(int status) {
     var request = new BarcodeBudgetInitializationRequest("initiative", "user", "family", 0L);
     var error = FeignException.errorStatus("initializeBarcodeBudget", Response.builder()
-        .request(Request.create(Request.HttpMethod.POST, "/initialize",
-            Map.of("X-Wallet-Budget-Token", Collections.singletonList(TEST_TOKEN)),
+        .request(Request.create(Request.HttpMethod.POST, "/initialize", Collections.emptyMap(),
             null, StandardCharsets.UTF_8, new RequestTemplate()))
         .status(status)
         .body("Potentially sensitive response body", StandardCharsets.UTF_8)
         .build());
-    doThrow(error).when(paymentRestClient).initializeBarcodeBudget(TEST_TOKEN, request);
+    doThrow(error).when(paymentRestClient).initializeBarcodeBudget(request);
 
     assertThatThrownBy(() -> connector.initializeBarcodeBudget(request))
         .isInstanceOfSatisfying(PaymentInvocationException.class, exception -> {
@@ -58,18 +53,6 @@ class PaymentRestConnectorImplTest {
           assertThat(exception).hasMessage("An error occurred in the microservice payment")
               .hasNoCause();
         });
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = {"", "too-short"})
-  void initializeBarcodeBudget_missingOrInvalidTokenDoesNotContactPayment(String token) {
-    var connectorWithoutToken = new PaymentRestConnectorImpl(paymentRestClient, token);
-    var request = new BarcodeBudgetInitializationRequest("initiative", "user", null, 0L);
-
-    assertThatThrownBy(() -> connectorWithoutToken.initializeBarcodeBudget(request))
-        .isInstanceOf(PaymentInvocationException.class)
-        .hasMessage("Barcode budget initialization requires a dedicated Wallet token");
-    verifyNoInteractions(paymentRestClient);
   }
 
     @Test

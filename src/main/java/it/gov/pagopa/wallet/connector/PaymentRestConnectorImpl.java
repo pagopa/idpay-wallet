@@ -1,7 +1,5 @@
 package it.gov.pagopa.wallet.connector;
 
-import java.util.Base64;
-
 import feign.FeignException;
 import it.gov.pagopa.wallet.dto.payment.BarcodeBudgetInitializationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeCreationRequest;
@@ -9,7 +7,6 @@ import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeEnrichedResponse;
 import it.gov.pagopa.wallet.exception.custom.InitiativeInvalidException;
 import it.gov.pagopa.wallet.exception.custom.PaymentInvocationException;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import static it.gov.pagopa.wallet.constants.WalletConstants.ExceptionCode.INITIATIVE_ENDED;
@@ -20,37 +17,19 @@ import static it.gov.pagopa.wallet.constants.WalletConstants.ExceptionMessage.*;
 public class PaymentRestConnectorImpl implements PaymentRestConnector {
 
   private final PaymentRestClient paymentRestClient;
-  private final String walletBudgetToken;
 
-  public PaymentRestConnectorImpl(
-      PaymentRestClient paymentRestClient,
-      @Value("${app.bar-code.budget-initialization.wallet-token:}") String walletBudgetToken) {
+  public PaymentRestConnectorImpl(PaymentRestClient paymentRestClient) {
     this.paymentRestClient = paymentRestClient;
-    this.walletBudgetToken = walletBudgetToken;
   }
 
   @Override
   public void initializeBarcodeBudget(BarcodeBudgetInitializationRequest request) {
-    if (!isValidBudgetToken(walletBudgetToken)) {
-      throw new PaymentInvocationException(ERROR_PAYMENT_BUDGET_TOKEN_MSG);
-    }
     try {
-      paymentRestClient.initializeBarcodeBudget(walletBudgetToken, request);
+      paymentRestClient.initializeBarcodeBudget(request);
     } catch (FeignException e) {
       log.error("[INITIALIZE_BARCODE_BUDGET] Payment invocation failed (status {})", e.status());
-      // Feign exceptions can retain the request and credential.
+      // Feign exceptions can retain the request and response bodies.
       throw new PaymentInvocationException(ERROR_PAYMENT_INVOCATION_MSG);
-    }
-  }
-
-  private static boolean isValidBudgetToken(String token) {
-    if (token.contains("=")) {
-      return false;
-    }
-    try {
-      return Base64.getUrlDecoder().decode(token).length >= 32;
-    } catch (IllegalArgumentException e) {
-      return false;
     }
   }
 

@@ -1,8 +1,8 @@
 package it.gov.pagopa.wallet.connector;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
-import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -11,8 +11,6 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import it.gov.pagopa.wallet.dto.payment.BarcodeBudgetInitializationRequest;
-import java.security.SecureRandom;
-import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -25,9 +23,6 @@ class PaymentRestClientTest {
 
   @Test
   void initializesFamilyAndIndividualBudgetsThroughTheInternalPaymentEndpoint() {
-    byte[] tokenBytes = new byte[32];
-    new SecureRandom().nextBytes(tokenBytes);
-    String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
     var wireMock = new WireMockServer(options().bindAddress("127.0.0.1").dynamicPort());
     wireMock.start();
     try {
@@ -36,8 +31,7 @@ class PaymentRestClientTest {
           .withConfiguration(AutoConfigurations.of(FeignAutoConfiguration.class))
           .withUserConfiguration(ClientConfig.class, PaymentRestConnectorImpl.class)
           .withPropertyValues("rest-client.payment.serviceCode=payment",
-              "rest-client.payment.baseUrl=" + wireMock.baseUrl(),
-              "app.bar-code.budget-initialization.wallet-token=" + token)
+              "rest-client.payment.baseUrl=" + wireMock.baseUrl())
           .run(context -> {
             var connector = context.getBean(PaymentRestConnector.class);
             connector.initializeBarcodeBudget(new BarcodeBudgetInitializationRequest(
@@ -48,13 +42,13 @@ class PaymentRestClientTest {
 
       wireMock.verify(1, postRequestedFor(urlEqualTo(URL))
           .withHeader("Content-Type", containing("application/json"))
-          .withHeader("X-Wallet-Budget-Token", equalTo(token))
+          .withHeader("X-Wallet-Budget-Token", absent())
           .withRequestBody(equalToJson("""
               {"initiativeId":"Initiative.payment","userId":"user:Payment",
               "familyId":"family/payment","beneficiaryBudgetCents":9223372036854775807}
               """)));
       wireMock.verify(1, postRequestedFor(urlEqualTo(URL))
-          .withHeader("X-Wallet-Budget-Token", equalTo(token))
+          .withHeader("X-Wallet-Budget-Token", absent())
           .withRequestBody(equalToJson("""
               {"initiativeId":"Initiative.payment","userId":"user:Payment","beneficiaryBudgetCents":0}
               """)));

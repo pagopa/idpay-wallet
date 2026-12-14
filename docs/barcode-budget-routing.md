@@ -23,7 +23,7 @@ Before activation, verify end to end that QR and IDPay Code retain any required 
 initialization without a second writer for barcode budgets, and confirm exclusive Payment
 ownership for both barcode modes, including existing budgets and in-flight events.
 
-Before any activation, configure the same dedicated
-`app.bar-code.budget-initialization.wallet-token` secret in both services, generated
-from at least 32 random bytes and encoded as unpadded base64url. Keep the endpoint
-private to authenticated Wallet traffic over TLS; do not log the token or request body.
+The call uses the existing internal VPN/private endpoint convention, with no
+per-caller token. Before activation, verify in the target environment that the route
+is private, reachability is restricted to intended callers, and Wallet can reach
+the endpoint over TLS. Do not log request bodies.
