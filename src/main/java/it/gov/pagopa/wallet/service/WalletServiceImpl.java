@@ -1,12 +1,10 @@
 package it.gov.pagopa.wallet.service;
 
 import it.gov.pagopa.common.web.exception.ServiceException;
-import it.gov.pagopa.wallet.config.BeneficiaryBudgetInitializationProperties;
 import it.gov.pagopa.wallet.connector.InitiativeRestConnector;
 import it.gov.pagopa.wallet.connector.OnboardingRestConnector;
 import it.gov.pagopa.wallet.connector.PaymentInstrumentRestConnector;
 import it.gov.pagopa.wallet.connector.PaymentRestConnector;
-import it.gov.pagopa.wallet.connector.RewardCalculatorRestConnector;
 import it.gov.pagopa.wallet.constants.WalletConstants;
 import it.gov.pagopa.wallet.dto.*;
 import it.gov.pagopa.wallet.dto.mapper.TimelineMapper;
@@ -16,7 +14,6 @@ import it.gov.pagopa.wallet.dto.initiative.InitiativeGeneralDTO;
 import it.gov.pagopa.wallet.dto.payment.BeneficiaryBudgetInitializationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeCreationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeEnrichedResponse;
-import it.gov.pagopa.wallet.dto.reward.BeneficiaryCounterRequestDTO;
 import it.gov.pagopa.wallet.enums.BeneficiaryType;
 import it.gov.pagopa.wallet.enums.ChannelTransaction;
 import it.gov.pagopa.wallet.enums.SyncTrxStatus;
@@ -68,9 +65,7 @@ public class WalletServiceImpl implements WalletService {
   private final WalletRepository walletRepository;
   private final WalletUpdatesRepository walletUpdatesRepository;
   private final PaymentInstrumentRestConnector paymentInstrumentRestConnector;
-  private final RewardCalculatorRestConnector rewardCalculatorRestConnector;
   private final PaymentRestConnector paymentRestConnector;
-  private final BeneficiaryBudgetInitializationProperties beneficiaryBudgetInitialization;
   private final OnboardingRestConnector onboardingRestConnector;
   private final InitiativeRestConnector initiativeRestConnector;
   private final IbanProducer ibanProducer;
@@ -96,9 +91,7 @@ public class WalletServiceImpl implements WalletService {
     public WalletServiceImpl(WalletRepository walletRepository,
                              WalletUpdatesRepository walletUpdatesRepository,
                              PaymentInstrumentRestConnector paymentInstrumentRestConnector,
-                             RewardCalculatorRestConnector rewardCalculatorRestConnector,
                              PaymentRestConnector  paymentRestConnector,
-                             BeneficiaryBudgetInitializationProperties beneficiaryBudgetInitialization,
                              OnboardingRestConnector onboardingRestConnector,
                              InitiativeRestConnector initiativeRestConnector,
                              IbanProducer ibanProducer,
@@ -122,9 +115,7 @@ public class WalletServiceImpl implements WalletService {
     this.walletRepository = walletRepository;
     this.walletUpdatesRepository = walletUpdatesRepository;
     this.paymentInstrumentRestConnector = paymentInstrumentRestConnector;
-    this.rewardCalculatorRestConnector = rewardCalculatorRestConnector;
     this.paymentRestConnector = paymentRestConnector;
-    this.beneficiaryBudgetInitialization = beneficiaryBudgetInitialization;
     this.onboardingRestConnector = onboardingRestConnector;
     this.initiativeRestConnector = initiativeRestConnector;
     this.ibanProducer = ibanProducer;
@@ -445,7 +436,7 @@ public class WalletServiceImpl implements WalletService {
     ) {
 
       Wallet wallet = walletMapper.map(evaluationDTO);
-      initializeOnboardingBudget(evaluationDTO);
+      initializeBeneficiaryBudget(evaluationDTO);
 
       /**  commened to avoid rewrite due o he re-onboarding
       if (evaluationDTO.getFamilyId() != null) {
@@ -487,19 +478,13 @@ public class WalletServiceImpl implements WalletService {
     performanceLog(startTime, "CREATE_WALLET");
   }
 
-  private void initializeOnboardingBudget(EvaluationDTO evaluation) {
+  private void initializeBeneficiaryBudget(EvaluationDTO evaluation) {
     String initiativeId = evaluation.getInitiativeId();
     String userId = evaluation.getUserId();
     Long initialAmountCents = evaluation.getBeneficiaryBudgetCents();
-    if (beneficiaryBudgetInitialization.enabled()) {
-      paymentRestConnector.initializeBeneficiaryBudget(
-          new BeneficiaryBudgetInitializationRequest(initiativeId, userId, evaluation.getFamilyId(),
-              initialAmountCents));
-    } else {
-      rewardCalculatorRestConnector.createOnboardingCounters(
-          sanitizeString(initiativeId), sanitizeString(userId),
-          new BeneficiaryCounterRequestDTO(initialAmountCents, evaluation.getFamilyId()));
-    }
+    paymentRestConnector.initializeBeneficiaryBudget(
+        new BeneficiaryBudgetInitializationRequest(
+            initiativeId, userId, evaluation.getFamilyId(), initialAmountCents));
   }
 
   @Override

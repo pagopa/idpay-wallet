@@ -2,7 +2,6 @@ package it.gov.pagopa.wallet.service;
 
 import com.mongodb.MongoClientException;
 import it.gov.pagopa.common.config.ObjectMapperConfig;
-import it.gov.pagopa.wallet.config.BeneficiaryBudgetInitializationProperties;
 import it.gov.pagopa.wallet.connector.*;
 import it.gov.pagopa.wallet.constants.WalletConstants;
 import it.gov.pagopa.wallet.dto.*;
@@ -13,7 +12,6 @@ import it.gov.pagopa.wallet.dto.initiative.InitiativeGeneralDTO;
 import it.gov.pagopa.wallet.dto.payment.BeneficiaryBudgetInitializationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeCreationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeEnrichedResponse;
-import it.gov.pagopa.wallet.dto.reward.BeneficiaryCounterRequestDTO;
 import it.gov.pagopa.wallet.enums.*;
 import it.gov.pagopa.wallet.event.producer.ErrorProducer;
 import it.gov.pagopa.wallet.event.producer.IbanProducer;
@@ -36,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
@@ -77,8 +76,6 @@ import static org.mockito.Mockito.*;
         })
 class WalletServiceTest {
     @MockitoBean
-    BeneficiaryBudgetInitializationProperties beneficiaryBudgetInitialization;
-    @MockitoBean
     IbanProducer ibanProducer;
     @MockitoBean
     TimelineProducer timelineProducer;
@@ -92,8 +89,6 @@ class WalletServiceTest {
     WalletUpdatesRepository walletUpdatesRepositoryMock;
     @MockitoBean
     PaymentInstrumentRestConnector paymentInstrumentRestConnector;
-    @MockitoBean
-    RewardCalculatorRestConnector rewardCalculatorRestConnector;
     @MockitoBean
     OnboardingRestConnector onboardingRestConnector;
     @MockitoBean
@@ -1391,9 +1386,9 @@ class WalletServiceTest {
         walletService.createWallet(EVALUATION_ONBOARDING_OK);
         Mockito.verify(walletRepositoryMock, Mockito.times(1)).save(any());
         Mockito.verify(timelineProducer, Mockito.times(1)).sendEvent(any());
-        BeneficiaryCounterRequestDTO counterRequest = new BeneficiaryCounterRequestDTO(EVALUATION_ONBOARDING_OK.getBeneficiaryBudgetCents(), EVALUATION_ONBOARDING_OK.getFamilyId());
-        Mockito.verify(rewardCalculatorRestConnector, Mockito.times(1))
-                .createOnboardingCounters(INITIATIVE_ID, USER_ID, counterRequest);
+        verify(paymentRestConnector).initializeBeneficiaryBudget(
+            new BeneficiaryBudgetInitializationRequest(
+                INITIATIVE_ID, USER_ID, FAMILY_ID, EVALUATION_ONBOARDING_OK.getBeneficiaryBudgetCents()));
         verify(paymentRestConnector).createExtendedTransaction(
                 extendedRequest(EVALUATION_ONBOARDING_OK), USER_ID);
         verifyNoMoreInteractions(paymentRestConnector);
@@ -1411,14 +1406,13 @@ class WalletServiceTest {
         Assertions.assertEquals(0, TEST_AMOUNT.compareTo(wallet.getAmountCents()));
         Mockito.verify(walletRepositoryMock).save(any(Wallet.class));
         Mockito.verify(timelineProducer).sendEvent(any());
-        BeneficiaryCounterRequestDTO counterRequest = new BeneficiaryCounterRequestDTO(EVALUATION_ONBOARDING_OK.getBeneficiaryBudgetCents(), EVALUATION_ONBOARDING_OK.getFamilyId());
-        Mockito.verify(rewardCalculatorRestConnector, Mockito.times(1))
-                .createOnboardingCounters(INITIATIVE_ID, USER_ID, counterRequest);
+        verify(paymentRestConnector).initializeBeneficiaryBudget(
+            new BeneficiaryBudgetInitializationRequest(
+                INITIATIVE_ID, USER_ID, FAMILY_ID, EVALUATION_ONBOARDING_OK.getBeneficiaryBudgetCents()));
     }
 
     @Test
     void createWalletJoined() {
-        lenient().when(beneficiaryBudgetInitialization.enabled()).thenReturn(true);
         walletService.createWallet(EVALUATION_JOINED);
         /**
          * Vedi commento per gestione Joined in metodo
@@ -1427,7 +1421,6 @@ class WalletServiceTest {
 //        Mockito.verify(timelineProducer, Mockito.times(1)).sendEvent(any());
         Mockito.verifyNoInteractions(walletRepositoryMock);
         Mockito.verifyNoInteractions(timelineProducer);
-        Mockito.verifyNoInteractions(rewardCalculatorRestConnector);
         Mockito.verifyNoInteractions(paymentRestConnector);
     }
 
@@ -1436,7 +1429,6 @@ class WalletServiceTest {
         walletService.createWallet(OUTCOME_KO);
         Mockito.verify(walletRepositoryMock, Mockito.times(0)).save(any());
         Mockito.verify(timelineProducer, Mockito.times(0)).sendEvent(any());
-                Mockito.verifyNoInteractions(rewardCalculatorRestConnector);
     }
 
     @Test
@@ -1445,14 +1437,16 @@ class WalletServiceTest {
         walletService.createWallet(OUTCOME_OK_DISCOUNT);
         Mockito.verify(walletRepositoryMock, Mockito.times(1)).save(any());
         Mockito.verify(timelineProducer, Mockito.times(1)).sendEvent(any());
-                BeneficiaryCounterRequestDTO counterRequest =  new BeneficiaryCounterRequestDTO(OUTCOME_OK_DISCOUNT.getBeneficiaryBudgetCents(), OUTCOME_OK_DISCOUNT.getFamilyId());
-                Mockito.verify(rewardCalculatorRestConnector, Mockito.times(1))
-                                .createOnboardingCounters(INITIATIVE_ID, USER_ID, counterRequest);
+        verify(paymentRestConnector).initializeBeneficiaryBudget(
+            new BeneficiaryBudgetInitializationRequest(
+                INITIATIVE_ID, USER_ID, FAMILY_ID, OUTCOME_OK_DISCOUNT.getBeneficiaryBudgetCents()));
         assertEquals(testWallet.getStatus(), WalletStatus.REFUNDABLE.name());
     }
 
-  @Test
-  void createWallet_globalPaymentOwnershipInitializesBudgetBeforeExtendedAndSave() {
+  @ParameterizedTest
+  @EnumSource(Channel.class)
+  void createWalletAlwaysInitializesBeneficiaryBudgetBeforeIssuanceRegardlessOfChannel(
+      Channel channel) {
     String initiativeId = "Initiative.payment";
     String userId = "user:Payment";
     String familyId = "family/payment";
@@ -1461,8 +1455,7 @@ class WalletServiceTest {
         userId, familyId, initiativeId, INITIATIVE_NAME, TEST_DATE_ONLY_DATE, ORGANIZATION_ID,
         WalletConstants.STATUS_ONBOARDING_OK, TEST_DATE, TEST_DATE, List.of(), initialAmountCents,
         WalletConstants.INITIATIVE_REWARD_TYPE_DISCOUNT, ORGANIZATION_NAME, false, 100L,
-        SERVICE_ID, Channel.IO, USERMAIL, NAME, SURNAME);
-    when(beneficiaryBudgetInitialization.enabled()).thenReturn(true);
+        SERVICE_ID, channel, USERMAIL, NAME, SURNAME);
     when(walletMapper.map(evaluation)).thenReturn(testWallet);
 
     walletService.createWallet(evaluation);
@@ -1478,29 +1471,11 @@ class WalletServiceTest {
     order.verify(timelineProducer).sendEvent(any());
     order.verify(auditUtilities).logCreatedWallet(userId, initiativeId);
     verifyNoMoreInteractions(paymentRestConnector);
-    verifyNoInteractions(rewardCalculatorRestConnector);
     assertEquals(WalletStatus.REFUNDABLE.name(), testWallet.getStatus());
   }
 
   @Test
-  void createWallet_globalOwnershipDisabledStillInitializesCalculatorBeforeExtended() {
-    when(walletMapper.map(EVALUATION_ONBOARDING_OK)).thenReturn(testWallet);
-
-    walletService.createWallet(EVALUATION_ONBOARDING_OK);
-
-    var order = inOrder(rewardCalculatorRestConnector, paymentRestConnector, walletRepositoryMock);
-    order.verify(rewardCalculatorRestConnector).createOnboardingCounters(
-        INITIATIVE_ID, USER_ID, new BeneficiaryCounterRequestDTO(
-            EVALUATION_ONBOARDING_OK.getBeneficiaryBudgetCents(), FAMILY_ID));
-    order.verify(paymentRestConnector).createExtendedTransaction(
-        extendedRequest(EVALUATION_ONBOARDING_OK), USER_ID);
-    order.verify(walletRepositoryMock).save(testWallet);
-    verifyNoMoreInteractions(rewardCalculatorRestConnector, paymentRestConnector);
-  }
-
-  @Test
   void createWallet_paymentBudgetFailureAbortsWithoutFallbackOrSideEffects() {
-    when(beneficiaryBudgetInitialization.enabled()).thenReturn(true);
     var request = new BeneficiaryBudgetInitializationRequest(
         INITIATIVE_ID, USER_ID, FAMILY_ID, EVALUATION_ONBOARDING_OK.getBeneficiaryBudgetCents());
     var error = new PaymentInvocationException(ERROR_PAYMENT_INVOCATION_MSG);
@@ -1511,8 +1486,7 @@ class WalletServiceTest {
 
     verify(paymentRestConnector).initializeBeneficiaryBudget(request);
     verifyNoMoreInteractions(paymentRestConnector);
-    verifyNoInteractions(
-        rewardCalculatorRestConnector, walletRepositoryMock, timelineProducer, auditUtilities);
+    verifyNoInteractions(walletRepositoryMock, timelineProducer, auditUtilities);
   }
 
   private static TransactionBarCodeCreationRequest extendedRequest(EvaluationDTO evaluation) {

@@ -1,12 +1,10 @@
 package it.gov.pagopa.wallet.service;
 
-import it.gov.pagopa.wallet.config.BeneficiaryBudgetInitializationProperties;
 import it.gov.pagopa.common.config.ObjectMapperConfig;
 import it.gov.pagopa.wallet.connector.InitiativeRestConnector;
 import it.gov.pagopa.wallet.connector.OnboardingRestConnector;
 import it.gov.pagopa.wallet.connector.PaymentInstrumentRestConnector;
 import it.gov.pagopa.wallet.connector.PaymentRestConnector;
-import it.gov.pagopa.wallet.connector.RewardCalculatorRestConnector;
 import it.gov.pagopa.wallet.dto.mapper.TimelineMapper;
 import it.gov.pagopa.wallet.dto.mapper.WalletMapper;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeCreationRequest;
@@ -57,9 +55,6 @@ import static org.mockito.ArgumentMatchers.anyString;
         })
 class WalletServiceNoIbanFormalControlTest {
     @MockitoBean
-    BeneficiaryBudgetInitializationProperties beneficiaryBudgetInitialization;
-
-    @MockitoBean
     IbanProducer ibanProducer;
     @MockitoBean
     TimelineProducer timelineProducer;
@@ -73,8 +68,6 @@ class WalletServiceNoIbanFormalControlTest {
     WalletUpdatesRepository walletUpdatesRepositoryMock;
     @MockitoBean
     PaymentInstrumentRestConnector paymentInstrumentRestConnector;
-    @MockitoBean
-    RewardCalculatorRestConnector rewardCalculatorRestConnector;
     @MockitoBean
     OnboardingRestConnector onboardingRestConnector;
     @MockitoBean
