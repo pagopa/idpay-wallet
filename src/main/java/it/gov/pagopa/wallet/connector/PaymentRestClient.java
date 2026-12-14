@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 public interface PaymentRestClient {
 
   @PostMapping(
-      value = "/idpay/internal/payment/bar-code/budgets/initialize",
+      value = "/idpay/internal/payment/beneficiary-budgets",
       consumes = MediaType.APPLICATION_JSON_VALUE)
   void initializeBarcodeBudget(
       @RequestBody BarcodeBudgetInitializationRequest request);

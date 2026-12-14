@@ -19,7 +19,7 @@ import org.springframework.cloud.openfeign.FeignAutoConfiguration;
 
 class PaymentRestClientTest {
 
-  private static final String URL = "/idpay/internal/payment/bar-code/budgets/initialize";
+  private static final String URL = "/idpay/internal/payment/beneficiary-budgets";
 
   @Test
   void initializesFamilyAndIndividualBudgetsThroughTheInternalPaymentEndpoint() {

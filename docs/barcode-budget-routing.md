@@ -8,7 +8,7 @@ manifest, policy pin, or Calculator fallback.
 
 When enabled, Wallet posts the original initiative ID, user ID, optional family ID and
 initial budget amount in cents (`beneficiaryBudgetCents`, unchanged on the wire) to
-`/idpay/internal/payment/bar-code/budgets/initialize`. Payment returns `204` for a new
+`POST /idpay/internal/payment/beneficiary-budgets`. Payment returns `204` for a new
 initialization or an identical replay. An error stops onboarding before issuance or
 persistence. Successful initialization in either service is followed by the existing
 automatic extended barcode issuance, Wallet persistence, Timeline and audit. `JOINED`
