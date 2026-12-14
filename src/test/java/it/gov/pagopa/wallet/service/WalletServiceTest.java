@@ -2,11 +2,7 @@ package it.gov.pagopa.wallet.service;
 
 import com.mongodb.MongoClientException;
 import it.gov.pagopa.common.config.ObjectMapperConfig;
-import it.gov.pagopa.common.web.exception.ServiceException;
 import it.gov.pagopa.wallet.config.BarcodeBudgetOwnershipProperties;
-import it.gov.pagopa.wallet.config.BarcodeBudgetOwnershipProperties.Initiative;
-import it.gov.pagopa.wallet.config.BarcodeBudgetOwnershipProperties.Owner;
-import it.gov.pagopa.wallet.config.BarcodeBudgetOwnershipProperties.VoucherMode;
 import it.gov.pagopa.wallet.connector.*;
 import it.gov.pagopa.wallet.constants.WalletConstants;
 import it.gov.pagopa.wallet.dto.*;
@@ -55,7 +51,6 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -1423,7 +1418,7 @@ class WalletServiceTest {
 
     @Test
     void createWalletJoined() {
-        configureBudgetOwner(INITIATIVE_ID, Owner.PAYMENT);
+        lenient().when(barcodeBudgetOwnership.enabled()).thenReturn(true);
         walletService.createWallet(EVALUATION_JOINED);
         /**
          * Vedi commento per gestione Joined in metodo
@@ -1457,17 +1452,17 @@ class WalletServiceTest {
     }
 
   @Test
-  void createWallet_paymentOwnerInitializesOriginalGrantBeforeExtendedAndSave() {
+  void createWallet_globalPaymentOwnershipInitializesBudgetBeforeExtendedAndSave() {
     String initiativeId = "Initiative.payment";
     String userId = "user:Payment";
     String familyId = "family/payment";
-    long grant = Long.MAX_VALUE;
+    long initialAmountCents = Long.MAX_VALUE;
     EvaluationDTO evaluation = new EvaluationDTO(
         userId, familyId, initiativeId, INITIATIVE_NAME, TEST_DATE_ONLY_DATE, ORGANIZATION_ID,
-        WalletConstants.STATUS_ONBOARDING_OK, TEST_DATE, TEST_DATE, List.of(), grant,
+        WalletConstants.STATUS_ONBOARDING_OK, TEST_DATE, TEST_DATE, List.of(), initialAmountCents,
         WalletConstants.INITIATIVE_REWARD_TYPE_DISCOUNT, ORGANIZATION_NAME, false, 100L,
         SERVICE_ID, Channel.IO, USERMAIL, NAME, SURNAME);
-    configureBudgetOwner(initiativeId, Owner.PAYMENT);
+    when(barcodeBudgetOwnership.enabled()).thenReturn(true);
     when(walletMapper.map(evaluation)).thenReturn(testWallet);
 
     walletService.createWallet(evaluation);
@@ -1476,7 +1471,7 @@ class WalletServiceTest {
         walletMapper, paymentRestConnector, walletRepositoryMock, timelineProducer, auditUtilities);
     order.verify(walletMapper).map(evaluation);
     order.verify(paymentRestConnector).initializeBarcodeBudget(
-        new BarcodeBudgetInitializationRequest(initiativeId, userId, familyId, grant));
+        new BarcodeBudgetInitializationRequest(initiativeId, userId, familyId, initialAmountCents));
     order.verify(paymentRestConnector).createExtendedTransaction(extendedRequest(evaluation), userId);
     order.verify(walletRepositoryMock).save(testWallet);
     order.verify(timelineProducer).sendEvent(any());
@@ -1487,8 +1482,7 @@ class WalletServiceTest {
   }
 
   @Test
-  void createWallet_explicitCalculatorOwnerStillRequestsExtendedVoucher() {
-    configureBudgetOwner(INITIATIVE_ID, Owner.CALCULATOR);
+  void createWallet_globalOwnershipDisabledStillInitializesCalculatorBeforeExtended() {
     when(walletMapper.map(EVALUATION_ONBOARDING_OK)).thenReturn(testWallet);
 
     walletService.createWallet(EVALUATION_ONBOARDING_OK);
@@ -1504,40 +1498,20 @@ class WalletServiceTest {
   }
 
   @Test
-  void createWallet_unclassifiedInitiativeAbortsWithoutSideEffects() {
-    configureBudgetOwner(INITIATIVE_ID.toLowerCase(Locale.ROOT), Owner.CALCULATOR);
-    ServiceException error = assertThrows(
-        ServiceException.class, () -> walletService.createWallet(EVALUATION_ONBOARDING_OK));
-
-    assertEquals(BARCODE_BUDGET_OWNER_UNCLASSIFIED, error.getCode());
-    verifyNoInteractions(
-        paymentRestConnector, rewardCalculatorRestConnector, walletRepositoryMock,
-        timelineProducer, auditUtilities);
-  }
-
-  @Test
-  void createWallet_paymentGrantFailureAbortsWithoutFallbackOrSideEffects() {
-    configureBudgetOwner(INITIATIVE_ID, Owner.PAYMENT);
-    var grant = new BarcodeBudgetInitializationRequest(
+  void createWallet_paymentBudgetFailureAbortsWithoutFallbackOrSideEffects() {
+    when(barcodeBudgetOwnership.enabled()).thenReturn(true);
+    var request = new BarcodeBudgetInitializationRequest(
         INITIATIVE_ID, USER_ID, FAMILY_ID, EVALUATION_ONBOARDING_OK.getBeneficiaryBudgetCents());
     var error = new PaymentInvocationException(ERROR_PAYMENT_INVOCATION_MSG);
-    doThrow(error).when(paymentRestConnector).initializeBarcodeBudget(grant);
+    doThrow(error).when(paymentRestConnector).initializeBarcodeBudget(request);
 
     assertSame(error, assertThrows(
         PaymentInvocationException.class, () -> walletService.createWallet(EVALUATION_ONBOARDING_OK)));
 
-    verify(paymentRestConnector).initializeBarcodeBudget(grant);
+    verify(paymentRestConnector).initializeBarcodeBudget(request);
     verifyNoMoreInteractions(paymentRestConnector);
     verifyNoInteractions(
         rewardCalculatorRestConnector, walletRepositoryMock, timelineProducer, auditUtilities);
-  }
-
-  private void configureBudgetOwner(String initiativeId, Owner owner) {
-    var initiative = owner == Owner.PAYMENT
-        ? new Initiative(owner, Instant.parse("2026-11-30T09:00:00Z"), VoucherMode.PER_BARCODE)
-        : new Initiative(owner, null, null);
-    lenient().when(barcodeBudgetOwnership.enabled()).thenReturn(true);
-    lenient().when(barcodeBudgetOwnership.initiatives()).thenReturn(Map.of(initiativeId, initiative));
   }
 
   private static TransactionBarCodeCreationRequest extendedRequest(EvaluationDTO evaluation) {

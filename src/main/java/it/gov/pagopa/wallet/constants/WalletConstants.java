@@ -67,8 +67,6 @@ public class WalletConstants {
     public static final String ERROR_PAYMENT_INVOCATION_MSG = "An error occurred in the microservice payment";
     public static final String ERROR_PAYMENT_BUDGET_TOKEN_MSG =
         "Barcode budget initialization requires a dedicated Wallet token";
-    public static final String BARCODE_BUDGET_OWNER_UNCLASSIFIED_MSG =
-        "No barcode budget owner classification for the initiative";
     public static final String ERROR_REWARD_CALCULATOR_INVOCATION_MSG = "An error occurred in the microservice reward calculator";
     public static final String ERROR_REMINDER_BATCH_MSG = "The reminder batch failed for the following initiatives: %s";
   }
@@ -96,8 +94,6 @@ public class WalletConstants {
     public static final String REMINDER_BATCH_FAILED = "WALLET_REMINDER_BATCH_FAILED";
 
     public static final String GENERIC_ERROR = "WALLET_GENERIC_ERROR";
-    public static final String BARCODE_BUDGET_OWNER_UNCLASSIFIED =
-        "WALLET_BARCODE_BUDGET_OWNER_UNCLASSIFIED";
   }
 
   private WalletConstants(){}

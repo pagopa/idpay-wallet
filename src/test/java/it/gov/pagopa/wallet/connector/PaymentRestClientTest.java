@@ -24,7 +24,7 @@ class PaymentRestClientTest {
   private static final String URL = "/idpay/internal/payment/bar-code/budgets/initialize";
 
   @Test
-  void initializesFamilyAndIndividualGrantsThroughTheInternalPaymentEndpoint() {
+  void initializesFamilyAndIndividualBudgetsThroughTheInternalPaymentEndpoint() {
     byte[] tokenBytes = new byte[32];
     new SecureRandom().nextBytes(tokenBytes);
     String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
