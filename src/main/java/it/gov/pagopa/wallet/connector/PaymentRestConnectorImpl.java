@@ -1,7 +1,7 @@
 package it.gov.pagopa.wallet.connector;
 
 import feign.FeignException;
-import it.gov.pagopa.wallet.dto.payment.BarcodeBudgetInitializationRequest;
+import it.gov.pagopa.wallet.dto.payment.BeneficiaryBudgetInitializationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeCreationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeEnrichedResponse;
 import it.gov.pagopa.wallet.exception.custom.InitiativeInvalidException;
@@ -23,7 +23,7 @@ public class PaymentRestConnectorImpl implements PaymentRestConnector {
   }
 
   @Override
-  public void initializeBarcodeBudget(BarcodeBudgetInitializationRequest request) {
+  public void initializeBarcodeBudget(BeneficiaryBudgetInitializationRequest request) {
     try {
       paymentRestClient.initializeBarcodeBudget(request);
     } catch (FeignException e) {

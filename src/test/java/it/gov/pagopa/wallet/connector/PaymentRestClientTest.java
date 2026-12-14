@@ -10,7 +10,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
-import it.gov.pagopa.wallet.dto.payment.BarcodeBudgetInitializationRequest;
+import it.gov.pagopa.wallet.dto.payment.BeneficiaryBudgetInitializationRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -34,9 +34,9 @@ class PaymentRestClientTest {
               "rest-client.payment.baseUrl=" + wireMock.baseUrl())
           .run(context -> {
             var connector = context.getBean(PaymentRestConnector.class);
-            connector.initializeBarcodeBudget(new BarcodeBudgetInitializationRequest(
+            connector.initializeBarcodeBudget(new BeneficiaryBudgetInitializationRequest(
                 "Initiative.payment", "user:Payment", "family/payment", Long.MAX_VALUE));
-            connector.initializeBarcodeBudget(new BarcodeBudgetInitializationRequest(
+            connector.initializeBarcodeBudget(new BeneficiaryBudgetInitializationRequest(
                 "Initiative.payment", "user:Payment", null, 0L));
           });
 

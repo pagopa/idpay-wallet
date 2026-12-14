@@ -10,7 +10,7 @@ import it.gov.pagopa.wallet.dto.mapper.TimelineMapper;
 import it.gov.pagopa.wallet.dto.mapper.WalletMapper;
 import it.gov.pagopa.wallet.dto.initiative.InitiativeDTO;
 import it.gov.pagopa.wallet.dto.initiative.InitiativeGeneralDTO;
-import it.gov.pagopa.wallet.dto.payment.BarcodeBudgetInitializationRequest;
+import it.gov.pagopa.wallet.dto.payment.BeneficiaryBudgetInitializationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeCreationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeEnrichedResponse;
 import it.gov.pagopa.wallet.dto.reward.BeneficiaryCounterRequestDTO;
@@ -1471,7 +1471,8 @@ class WalletServiceTest {
         walletMapper, paymentRestConnector, walletRepositoryMock, timelineProducer, auditUtilities);
     order.verify(walletMapper).map(evaluation);
     order.verify(paymentRestConnector).initializeBarcodeBudget(
-        new BarcodeBudgetInitializationRequest(initiativeId, userId, familyId, initialAmountCents));
+        new BeneficiaryBudgetInitializationRequest(
+            initiativeId, userId, familyId, initialAmountCents));
     order.verify(paymentRestConnector).createExtendedTransaction(extendedRequest(evaluation), userId);
     order.verify(walletRepositoryMock).save(testWallet);
     order.verify(timelineProducer).sendEvent(any());
@@ -1500,7 +1501,7 @@ class WalletServiceTest {
   @Test
   void createWallet_paymentBudgetFailureAbortsWithoutFallbackOrSideEffects() {
     when(barcodeBudgetOwnership.enabled()).thenReturn(true);
-    var request = new BarcodeBudgetInitializationRequest(
+    var request = new BeneficiaryBudgetInitializationRequest(
         INITIATIVE_ID, USER_ID, FAMILY_ID, EVALUATION_ONBOARDING_OK.getBeneficiaryBudgetCents());
     var error = new PaymentInvocationException(ERROR_PAYMENT_INVOCATION_MSG);
     doThrow(error).when(paymentRestConnector).initializeBarcodeBudget(request);

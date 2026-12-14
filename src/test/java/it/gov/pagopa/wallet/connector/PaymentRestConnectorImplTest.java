@@ -4,7 +4,7 @@ import feign.FeignException;
 import feign.Request;
 import feign.RequestTemplate;
 import feign.Response;
-import it.gov.pagopa.wallet.dto.payment.BarcodeBudgetInitializationRequest;
+import it.gov.pagopa.wallet.dto.payment.BeneficiaryBudgetInitializationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeCreationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeEnrichedResponse;
 import it.gov.pagopa.wallet.exception.custom.InitiativeInvalidException;
@@ -38,7 +38,7 @@ class PaymentRestConnectorImplTest {
   @ParameterizedTest
   @ValueSource(ints = {400, 403, 409, 503})
   void initializeBarcodeBudget_errorsUsePaymentInvocationPath(int status) {
-    var request = new BarcodeBudgetInitializationRequest("initiative", "user", "family", 0L);
+    var request = new BeneficiaryBudgetInitializationRequest("initiative", "user", "family", 0L);
     var error = FeignException.errorStatus("initializeBarcodeBudget", Response.builder()
         .request(Request.create(Request.HttpMethod.POST, "/initialize", Collections.emptyMap(),
             null, StandardCharsets.UTF_8, new RequestTemplate()))

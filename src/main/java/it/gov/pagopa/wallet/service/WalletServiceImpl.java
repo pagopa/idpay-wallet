@@ -13,7 +13,7 @@ import it.gov.pagopa.wallet.dto.mapper.TimelineMapper;
 import it.gov.pagopa.wallet.dto.mapper.WalletMapper;
 import it.gov.pagopa.wallet.dto.initiative.InitiativeDTO;
 import it.gov.pagopa.wallet.dto.initiative.InitiativeGeneralDTO;
-import it.gov.pagopa.wallet.dto.payment.BarcodeBudgetInitializationRequest;
+import it.gov.pagopa.wallet.dto.payment.BeneficiaryBudgetInitializationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeCreationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeEnrichedResponse;
 import it.gov.pagopa.wallet.dto.reward.BeneficiaryCounterRequestDTO;
@@ -493,7 +493,7 @@ public class WalletServiceImpl implements WalletService {
     Long initialAmountCents = evaluation.getBeneficiaryBudgetCents();
     if (barcodeBudgetOwnership.enabled()) {
       paymentRestConnector.initializeBarcodeBudget(
-          new BarcodeBudgetInitializationRequest(initiativeId, userId, evaluation.getFamilyId(),
+          new BeneficiaryBudgetInitializationRequest(initiativeId, userId, evaluation.getFamilyId(),
               initialAmountCents));
     } else {
       rewardCalculatorRestConnector.createOnboardingCounters(

@@ -1,6 +1,6 @@
 package it.gov.pagopa.wallet.connector;
 
-import it.gov.pagopa.wallet.dto.payment.BarcodeBudgetInitializationRequest;
+import it.gov.pagopa.wallet.dto.payment.BeneficiaryBudgetInitializationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeCreationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeEnrichedResponse;
 import jakarta.validation.Valid;
@@ -17,7 +17,7 @@ public interface PaymentRestClient {
       value = "/idpay/internal/payment/beneficiary-budgets",
       consumes = MediaType.APPLICATION_JSON_VALUE)
   void initializeBarcodeBudget(
-      @RequestBody BarcodeBudgetInitializationRequest request);
+      @RequestBody BeneficiaryBudgetInitializationRequest request);
 
     @PostMapping(
             value    = "/idpay/payment/bar-code/extended",
