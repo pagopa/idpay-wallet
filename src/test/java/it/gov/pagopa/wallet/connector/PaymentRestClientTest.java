@@ -34,9 +34,9 @@ class PaymentRestClientTest {
               "rest-client.payment.baseUrl=" + wireMock.baseUrl())
           .run(context -> {
             var connector = context.getBean(PaymentRestConnector.class);
-            connector.initializeBarcodeBudget(new BeneficiaryBudgetInitializationRequest(
+            connector.initializeBeneficiaryBudget(new BeneficiaryBudgetInitializationRequest(
                 "Initiative.payment", "user:Payment", "family/payment", Long.MAX_VALUE));
-            connector.initializeBarcodeBudget(new BeneficiaryBudgetInitializationRequest(
+            connector.initializeBeneficiaryBudget(new BeneficiaryBudgetInitializationRequest(
                 "Initiative.payment", "user:Payment", null, 0L));
           });
 

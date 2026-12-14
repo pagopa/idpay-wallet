@@ -23,11 +23,11 @@ public class PaymentRestConnectorImpl implements PaymentRestConnector {
   }
 
   @Override
-  public void initializeBarcodeBudget(BeneficiaryBudgetInitializationRequest request) {
+  public void initializeBeneficiaryBudget(BeneficiaryBudgetInitializationRequest request) {
     try {
-      paymentRestClient.initializeBarcodeBudget(request);
+      paymentRestClient.initializeBeneficiaryBudget(request);
     } catch (FeignException e) {
-      log.error("[INITIALIZE_BARCODE_BUDGET] Payment invocation failed (status {})", e.status());
+      log.error("[INITIALIZE_BENEFICIARY_BUDGET] Payment invocation failed (status {})", e.status());
       // Feign exceptions can retain the request and response bodies.
       throw new PaymentInvocationException(ERROR_PAYMENT_INVOCATION_MSG);
     }

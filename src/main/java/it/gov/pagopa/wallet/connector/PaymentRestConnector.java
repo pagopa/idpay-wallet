@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 
 public interface PaymentRestConnector {
-  void initializeBarcodeBudget(BeneficiaryBudgetInitializationRequest request);
+  void initializeBeneficiaryBudget(BeneficiaryBudgetInitializationRequest request);
 
     TransactionBarCodeEnrichedResponse createExtendedTransaction(
             @RequestBody @Valid TransactionBarCodeCreationRequest trxBarCodeCreationRequest,

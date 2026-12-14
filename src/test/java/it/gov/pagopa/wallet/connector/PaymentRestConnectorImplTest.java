@@ -37,17 +37,19 @@ class PaymentRestConnectorImplTest {
 
   @ParameterizedTest
   @ValueSource(ints = {400, 403, 409, 503})
-  void initializeBarcodeBudget_errorsUsePaymentInvocationPath(int status) {
+  void initializeBeneficiaryBudget_errorsUsePaymentInvocationPath(int status) {
     var request = new BeneficiaryBudgetInitializationRequest("initiative", "user", "family", 0L);
-    var error = FeignException.errorStatus("initializeBarcodeBudget", Response.builder()
-        .request(Request.create(Request.HttpMethod.POST, "/initialize", Collections.emptyMap(),
+    var error = FeignException.errorStatus("initializeBeneficiaryBudget", Response.builder()
+        .request(Request.create(
+            Request.HttpMethod.POST, "/idpay/internal/payment/beneficiary-budgets",
+            Collections.emptyMap(),
             null, StandardCharsets.UTF_8, new RequestTemplate()))
         .status(status)
         .body("Potentially sensitive response body", StandardCharsets.UTF_8)
         .build());
-    doThrow(error).when(paymentRestClient).initializeBarcodeBudget(request);
+    doThrow(error).when(paymentRestClient).initializeBeneficiaryBudget(request);
 
-    assertThatThrownBy(() -> connector.initializeBarcodeBudget(request))
+    assertThatThrownBy(() -> connector.initializeBeneficiaryBudget(request))
         .isInstanceOfSatisfying(PaymentInvocationException.class, exception -> {
           assertThat(exception.getCode()).isEqualTo("WALLET_GENERIC_ERROR");
           assertThat(exception).hasMessage("An error occurred in the microservice payment")

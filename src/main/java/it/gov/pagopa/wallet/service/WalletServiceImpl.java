@@ -492,7 +492,7 @@ public class WalletServiceImpl implements WalletService {
     String userId = evaluation.getUserId();
     Long initialAmountCents = evaluation.getBeneficiaryBudgetCents();
     if (beneficiaryBudgetInitialization.enabled()) {
-      paymentRestConnector.initializeBarcodeBudget(
+      paymentRestConnector.initializeBeneficiaryBudget(
           new BeneficiaryBudgetInitializationRequest(initiativeId, userId, evaluation.getFamilyId(),
               initialAmountCents));
     } else {

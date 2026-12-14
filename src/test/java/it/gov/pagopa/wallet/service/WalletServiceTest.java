@@ -1470,7 +1470,7 @@ class WalletServiceTest {
     var order = inOrder(
         walletMapper, paymentRestConnector, walletRepositoryMock, timelineProducer, auditUtilities);
     order.verify(walletMapper).map(evaluation);
-    order.verify(paymentRestConnector).initializeBarcodeBudget(
+    order.verify(paymentRestConnector).initializeBeneficiaryBudget(
         new BeneficiaryBudgetInitializationRequest(
             initiativeId, userId, familyId, initialAmountCents));
     order.verify(paymentRestConnector).createExtendedTransaction(extendedRequest(evaluation), userId);
@@ -1504,12 +1504,12 @@ class WalletServiceTest {
     var request = new BeneficiaryBudgetInitializationRequest(
         INITIATIVE_ID, USER_ID, FAMILY_ID, EVALUATION_ONBOARDING_OK.getBeneficiaryBudgetCents());
     var error = new PaymentInvocationException(ERROR_PAYMENT_INVOCATION_MSG);
-    doThrow(error).when(paymentRestConnector).initializeBarcodeBudget(request);
+    doThrow(error).when(paymentRestConnector).initializeBeneficiaryBudget(request);
 
     assertSame(error, assertThrows(
         PaymentInvocationException.class, () -> walletService.createWallet(EVALUATION_ONBOARDING_OK)));
 
-    verify(paymentRestConnector).initializeBarcodeBudget(request);
+    verify(paymentRestConnector).initializeBeneficiaryBudget(request);
     verifyNoMoreInteractions(paymentRestConnector);
     verifyNoInteractions(
         rewardCalculatorRestConnector, walletRepositoryMock, timelineProducer, auditUtilities);

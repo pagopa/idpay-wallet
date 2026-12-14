@@ -16,7 +16,7 @@ public interface PaymentRestClient {
   @PostMapping(
       value = "/idpay/internal/payment/beneficiary-budgets",
       consumes = MediaType.APPLICATION_JSON_VALUE)
-  void initializeBarcodeBudget(
+  void initializeBeneficiaryBudget(
       @RequestBody BeneficiaryBudgetInitializationRequest request);
 
     @PostMapping(
