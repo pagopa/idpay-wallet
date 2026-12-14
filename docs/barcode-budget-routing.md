@@ -1,6 +1,6 @@
 # Barcode onboarding budget initialization
 
-Wallet and Payment share the global switch `app.bar-code.budget-ownership.enabled`,
+Wallet and Payment share the global switch `app.beneficiary-budget.initialization.enabled`,
 which defaults to `false`. With the switch off, Wallet still initializes onboarding
 counters in Calculator. With the switch on, Payment is the only initializer of the
 barcode budget used for both standard and extended barcodes. There is no per-initiative

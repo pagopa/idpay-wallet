@@ -10,7 +10,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@EnableConfigurationProperties(BarcodeBudgetOwnershipProperties.class)
+@EnableConfigurationProperties(BeneficiaryBudgetInitializationProperties.class)
 @EnableFeignClients(
     clients = {
       PaymentInstrumentRestClient.class,

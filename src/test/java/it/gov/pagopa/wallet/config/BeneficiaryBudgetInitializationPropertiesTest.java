@@ -6,9 +6,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-class BarcodeBudgetOwnershipPropertiesTest {
+class BeneficiaryBudgetInitializationPropertiesTest {
 
-  private static final String PREFIX = "app.bar-code.budget-ownership.";
+  private static final String PREFIX = "app.beneficiary-budget.initialization.";
   private static final String ENABLED = PREFIX + "enabled=true";
   private final ApplicationContextRunner context =
       new ApplicationContextRunner().withUserConfiguration(WalletConfig.class);
@@ -16,13 +16,15 @@ class BarcodeBudgetOwnershipPropertiesTest {
   @Test
   void defaultsToDisabled() {
     context.run(result ->
-        assertThat(result.getBean(BarcodeBudgetOwnershipProperties.class).enabled()).isFalse());
+        assertThat(result.getBean(BeneficiaryBudgetInitializationProperties.class).enabled())
+            .isFalse());
   }
 
   @Test
-  void enablesPaymentOwnershipWithoutInitiativeConfiguration() {
+  void enablesGlobalInitializationWithoutAdditionalConfiguration() {
     context.withPropertyValues(ENABLED).run(result ->
-        assertThat(result.getBean(BarcodeBudgetOwnershipProperties.class).enabled()).isTrue());
+        assertThat(result.getBean(BeneficiaryBudgetInitializationProperties.class).enabled())
+            .isTrue());
   }
 
   @Test
@@ -32,6 +34,6 @@ class BarcodeBudgetOwnershipPropertiesTest {
         assertThat(result.getStartupFailure()).hasStackTraceContaining(oldProperty));
   }
 
-  @EnableConfigurationProperties(BarcodeBudgetOwnershipProperties.class)
+  @EnableConfigurationProperties(BeneficiaryBudgetInitializationProperties.class)
   static class WalletConfig {}
 }

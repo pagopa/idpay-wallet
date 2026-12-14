@@ -2,7 +2,7 @@ package it.gov.pagopa.wallet.service;
 
 import com.mongodb.MongoClientException;
 import it.gov.pagopa.common.config.ObjectMapperConfig;
-import it.gov.pagopa.wallet.config.BarcodeBudgetOwnershipProperties;
+import it.gov.pagopa.wallet.config.BeneficiaryBudgetInitializationProperties;
 import it.gov.pagopa.wallet.connector.*;
 import it.gov.pagopa.wallet.constants.WalletConstants;
 import it.gov.pagopa.wallet.dto.*;
@@ -77,7 +77,7 @@ import static org.mockito.Mockito.*;
         })
 class WalletServiceTest {
     @MockitoBean
-    BarcodeBudgetOwnershipProperties barcodeBudgetOwnership;
+    BeneficiaryBudgetInitializationProperties beneficiaryBudgetInitialization;
     @MockitoBean
     IbanProducer ibanProducer;
     @MockitoBean
@@ -1418,7 +1418,7 @@ class WalletServiceTest {
 
     @Test
     void createWalletJoined() {
-        lenient().when(barcodeBudgetOwnership.enabled()).thenReturn(true);
+        lenient().when(beneficiaryBudgetInitialization.enabled()).thenReturn(true);
         walletService.createWallet(EVALUATION_JOINED);
         /**
          * Vedi commento per gestione Joined in metodo
@@ -1462,7 +1462,7 @@ class WalletServiceTest {
         WalletConstants.STATUS_ONBOARDING_OK, TEST_DATE, TEST_DATE, List.of(), initialAmountCents,
         WalletConstants.INITIATIVE_REWARD_TYPE_DISCOUNT, ORGANIZATION_NAME, false, 100L,
         SERVICE_ID, Channel.IO, USERMAIL, NAME, SURNAME);
-    when(barcodeBudgetOwnership.enabled()).thenReturn(true);
+    when(beneficiaryBudgetInitialization.enabled()).thenReturn(true);
     when(walletMapper.map(evaluation)).thenReturn(testWallet);
 
     walletService.createWallet(evaluation);
@@ -1500,7 +1500,7 @@ class WalletServiceTest {
 
   @Test
   void createWallet_paymentBudgetFailureAbortsWithoutFallbackOrSideEffects() {
-    when(barcodeBudgetOwnership.enabled()).thenReturn(true);
+    when(beneficiaryBudgetInitialization.enabled()).thenReturn(true);
     var request = new BeneficiaryBudgetInitializationRequest(
         INITIATIVE_ID, USER_ID, FAMILY_ID, EVALUATION_ONBOARDING_OK.getBeneficiaryBudgetCents());
     var error = new PaymentInvocationException(ERROR_PAYMENT_INVOCATION_MSG);

@@ -1,7 +1,7 @@
 package it.gov.pagopa.wallet.service;
 
 import it.gov.pagopa.common.web.exception.ServiceException;
-import it.gov.pagopa.wallet.config.BarcodeBudgetOwnershipProperties;
+import it.gov.pagopa.wallet.config.BeneficiaryBudgetInitializationProperties;
 import it.gov.pagopa.wallet.connector.InitiativeRestConnector;
 import it.gov.pagopa.wallet.connector.OnboardingRestConnector;
 import it.gov.pagopa.wallet.connector.PaymentInstrumentRestConnector;
@@ -70,7 +70,7 @@ public class WalletServiceImpl implements WalletService {
   private final PaymentInstrumentRestConnector paymentInstrumentRestConnector;
   private final RewardCalculatorRestConnector rewardCalculatorRestConnector;
   private final PaymentRestConnector paymentRestConnector;
-  private final BarcodeBudgetOwnershipProperties barcodeBudgetOwnership;
+  private final BeneficiaryBudgetInitializationProperties beneficiaryBudgetInitialization;
   private final OnboardingRestConnector onboardingRestConnector;
   private final InitiativeRestConnector initiativeRestConnector;
   private final IbanProducer ibanProducer;
@@ -98,7 +98,7 @@ public class WalletServiceImpl implements WalletService {
                              PaymentInstrumentRestConnector paymentInstrumentRestConnector,
                              RewardCalculatorRestConnector rewardCalculatorRestConnector,
                              PaymentRestConnector  paymentRestConnector,
-                             BarcodeBudgetOwnershipProperties barcodeBudgetOwnership,
+                             BeneficiaryBudgetInitializationProperties beneficiaryBudgetInitialization,
                              OnboardingRestConnector onboardingRestConnector,
                              InitiativeRestConnector initiativeRestConnector,
                              IbanProducer ibanProducer,
@@ -124,7 +124,7 @@ public class WalletServiceImpl implements WalletService {
     this.paymentInstrumentRestConnector = paymentInstrumentRestConnector;
     this.rewardCalculatorRestConnector = rewardCalculatorRestConnector;
     this.paymentRestConnector = paymentRestConnector;
-    this.barcodeBudgetOwnership = barcodeBudgetOwnership;
+    this.beneficiaryBudgetInitialization = beneficiaryBudgetInitialization;
     this.onboardingRestConnector = onboardingRestConnector;
     this.initiativeRestConnector = initiativeRestConnector;
     this.ibanProducer = ibanProducer;
@@ -491,7 +491,7 @@ public class WalletServiceImpl implements WalletService {
     String initiativeId = evaluation.getInitiativeId();
     String userId = evaluation.getUserId();
     Long initialAmountCents = evaluation.getBeneficiaryBudgetCents();
-    if (barcodeBudgetOwnership.enabled()) {
+    if (beneficiaryBudgetInitialization.enabled()) {
       paymentRestConnector.initializeBarcodeBudget(
           new BeneficiaryBudgetInitializationRequest(initiativeId, userId, evaluation.getFamilyId(),
               initialAmountCents));

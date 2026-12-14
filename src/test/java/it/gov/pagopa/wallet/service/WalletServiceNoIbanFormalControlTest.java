@@ -1,6 +1,6 @@
 package it.gov.pagopa.wallet.service;
 
-import it.gov.pagopa.wallet.config.BarcodeBudgetOwnershipProperties;
+import it.gov.pagopa.wallet.config.BeneficiaryBudgetInitializationProperties;
 import it.gov.pagopa.common.config.ObjectMapperConfig;
 import it.gov.pagopa.wallet.connector.InitiativeRestConnector;
 import it.gov.pagopa.wallet.connector.OnboardingRestConnector;
@@ -57,7 +57,7 @@ import static org.mockito.ArgumentMatchers.anyString;
         })
 class WalletServiceNoIbanFormalControlTest {
     @MockitoBean
-    BarcodeBudgetOwnershipProperties barcodeBudgetOwnership;
+    BeneficiaryBudgetInitializationProperties beneficiaryBudgetInitialization;
 
     @MockitoBean
     IbanProducer ibanProducer;
