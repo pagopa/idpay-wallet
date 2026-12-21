@@ -25,8 +25,10 @@ import it.gov.pagopa.wallet.event.producer.NotificationProducer;
 import it.gov.pagopa.wallet.event.producer.TimelineProducer;
 import it.gov.pagopa.wallet.exception.WalletUpdateException;
 import it.gov.pagopa.wallet.exception.custom.*;
+import it.gov.pagopa.wallet.model.RewardRule;
 import it.gov.pagopa.wallet.model.Wallet;
 import it.gov.pagopa.wallet.model.Wallet.RefundHistory;
+import it.gov.pagopa.wallet.repository.RewardRuleRepository;
 import it.gov.pagopa.wallet.repository.WalletRepository;
 import it.gov.pagopa.wallet.repository.WalletUpdatesRepository;
 import it.gov.pagopa.wallet.utils.AuditUtilities;
@@ -65,6 +67,7 @@ public class WalletServiceImpl implements WalletService {
   public static final String SERVICE_ENROLL_INSTRUMENT_CODE = "ENROLL_INSTRUMENT_CODE";
   private final WalletRepository walletRepository;
   private final WalletUpdatesRepository walletUpdatesRepository;
+  private final RewardRuleRepository rewardRuleRepository;
   private final PaymentInstrumentRestConnector paymentInstrumentRestConnector;
   private final RewardCalculatorRestConnector rewardCalculatorRestConnector;
   private final PaymentRestConnector paymentRestConnector;
@@ -92,6 +95,7 @@ public class WalletServiceImpl implements WalletService {
 
     public WalletServiceImpl(WalletRepository walletRepository,
                              WalletUpdatesRepository walletUpdatesRepository,
+                             RewardRuleRepository rewardRuleRepository,
                              PaymentInstrumentRestConnector paymentInstrumentRestConnector,
                              RewardCalculatorRestConnector rewardCalculatorRestConnector,
                              PaymentRestConnector  paymentRestConnector,
@@ -117,6 +121,7 @@ public class WalletServiceImpl implements WalletService {
                              @Value("${app.delete.delayTime}") long delay) {
     this.walletRepository = walletRepository;
     this.walletUpdatesRepository = walletUpdatesRepository;
+    this.rewardRuleRepository = rewardRuleRepository;
     this.paymentInstrumentRestConnector = paymentInstrumentRestConnector;
     this.rewardCalculatorRestConnector = rewardCalculatorRestConnector;
     this.paymentRestConnector = paymentRestConnector;
@@ -921,11 +926,30 @@ public class WalletServiceImpl implements WalletService {
                   userId, initiativeId);
           return;
       }
-      userWallet.setAmountCents(0L);
+      if (!isMultiTransaction(initiativeId)) {
+          userWallet.setAmountCents(0L);
+      }
       userWallet.setAccruedCents(userWallet.getAccruedCents() == 0L ? accruedRewardCents : userWallet.getAccruedCents());
       userWallet.setUpdateDate(LocalDateTime.now(ZONE_ID));
       walletRepository.save(userWallet);
   }
+
+  /**
+   * An initiative allows more purchases with the same budget when its rule has no maxTrx or a maxTrx greater than 1.
+   * Without a rule the current single-use behavior applies.
+   */
+  private boolean isMultiTransaction(String initiativeId) {
+      Optional<RewardRule.InitiativeConfig> initiativeConfig = rewardRuleRepository.findById(initiativeId)
+              .map(RewardRule::getInitiativeConfig);
+      if (initiativeConfig.isEmpty()) {
+          log.warn("[UPDATE_WALLET_FROM_TRANSACTION_CAPTURED] No reward rule found for initiativeId {}: closing the balance as single-use",
+                  initiativeId);
+          return false;
+      }
+      Long maxTrx = initiativeConfig.get().getMaxTrx();
+      return maxTrx == null || maxTrx > 1;
+  }
+
   private void updateWalletFromTransaction(
       String initiativeId,
       RewardTransactionDTO rewardTransactionDTO,

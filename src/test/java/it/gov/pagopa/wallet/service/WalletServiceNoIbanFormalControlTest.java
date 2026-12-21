@@ -18,6 +18,7 @@ import it.gov.pagopa.wallet.event.producer.NotificationProducer;
 import it.gov.pagopa.wallet.event.producer.TimelineProducer;
 import it.gov.pagopa.wallet.exception.custom.InvalidIbanException;
 import it.gov.pagopa.wallet.model.Wallet;
+import it.gov.pagopa.wallet.repository.RewardRuleRepository;
 import it.gov.pagopa.wallet.repository.WalletRepository;
 import it.gov.pagopa.wallet.repository.WalletUpdatesRepository;
 import it.gov.pagopa.wallet.utils.AuditUtilities;
@@ -68,6 +69,8 @@ class WalletServiceNoIbanFormalControlTest {
     WalletRepository walletRepositoryMock;
     @MockitoBean
     WalletUpdatesRepository walletUpdatesRepositoryMock;
+    @MockitoBean
+    RewardRuleRepository rewardRuleRepositoryMock;
     @MockitoBean
     PaymentInstrumentRestConnector paymentInstrumentRestConnector;
     @MockitoBean
