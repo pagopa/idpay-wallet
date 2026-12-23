@@ -27,5 +27,23 @@ public class RewardRule {
   @NoArgsConstructor
   public static class InitiativeConfig {
     private Long maxTrx;
+    private TrxRule trxRule;
+  }
+
+  @Data
+  @Builder
+  @AllArgsConstructor
+  @NoArgsConstructor
+  public static class TrxRule {
+    private TrxCount trxCount;
+  }
+
+  @Data
+  @Builder
+  @AllArgsConstructor
+  @NoArgsConstructor
+  public static class TrxCount {
+    private Long to;
+    private boolean toIncluded;
   }
 }

@@ -1593,6 +1593,22 @@ class WalletServiceTest {
 
     @SneakyThrows
     @Test
+    void processCitizenReversalProjectsAuthoritativeBalance() {
+        Wallet wallet = Wallet.builder().initialAmountCents(10000L).build();
+        Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID, INITIATIVE_ID))
+                .thenReturn(Optional.of(wallet));
+        RewardTransactionDTO transaction = RewardTransactionDTO.builder().id("trx")
+                .userId(USER_ID).initiativeId(INITIATIVE_ID).status("CAPTURED")
+                .eventType("TRANSACTION_PARTIAL_REVERSAL").reversalDestination("CITIZEN")
+                .rewards(Map.of(INITIATIVE_ID, RewardDTO.builder().accruedRewardCents(6000L)
+                        .counters(new Counters(false, 1L, 6000L, 10000L, 10000L, 2L)).build())).build();
+        walletService.processTransaction(MessageBuilder.withPayload(objectMapper.writeValueAsString(transaction)).build());
+        verify(walletUpdatesRepositoryMock).applyReversal(INITIATIVE_ID, USER_ID, 4000L, 6000L, 2L, 1L);
+        verify(walletRepositoryMock, never()).save(any());
+    }
+
+    @SneakyThrows
+    @Test
     void processTransaction_ok_counter_valid() {
         Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID,INITIATIVE_ID))
                 .thenReturn(Optional.of(testWallet));
@@ -1737,6 +1753,8 @@ class WalletServiceTest {
                 Arguments.of(Optional.of(rewardRuleWithMaxTrx(5L)), TEST_AMOUNT),
                 Arguments.of(Optional.of(rewardRuleWithMaxTrx(1L)), 0L),
                 Arguments.of(Optional.of(rewardRuleWithMaxTrx(0L)), 0L),
+                Arguments.of(Optional.of(rewardRuleWithTrxCount(2L, false)), 0L),
+                Arguments.of(Optional.of(rewardRuleWithTrxCount(2L, true)), TEST_AMOUNT),
                 Arguments.of(Optional.empty(), 0L));
     }
 
@@ -1765,6 +1783,16 @@ class WalletServiceTest {
         return RewardRule.builder()
                 .id(INITIATIVE_ID)
                 .initiativeConfig(RewardRule.InitiativeConfig.builder().maxTrx(maxTrx).build())
+                .build();
+    }
+
+    private static RewardRule rewardRuleWithTrxCount(Long to, boolean toIncluded) {
+        return RewardRule.builder().id(INITIATIVE_ID)
+                .initiativeConfig(RewardRule.InitiativeConfig.builder()
+                        .trxRule(RewardRule.TrxRule.builder()
+                                .trxCount(RewardRule.TrxCount.builder().to(to).toIncluded(toIncluded).build())
+                                .build())
+                        .build())
                 .build();
     }
 

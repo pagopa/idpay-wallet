@@ -13,6 +13,7 @@ public interface WalletUpdatesRepository {
   void suspendWallet(String initiativeId, String userId, String status, LocalDateTime localDateTime);
   void readmitWallet(String initiativeId, String userId, String status, LocalDateTime localDateTime);
   Wallet rewardTransaction(String initiativeId, String userId, LocalDateTime trxElaborationTimestamp, Long amountCents, Long accruedCents, Long counterVersion);
+  void applyReversal(String initiativeId, String userId, Long amountCents, Long accruedCents, Long counterVersion, Long trxNumber);
   boolean rewardFamilyTransaction(String initiativeId, String familyId, LocalDateTime trxElaborationTimestamp, Long amountCents, Long counterVersion);
   void processRefund(String initiativeId, String userId, Long refundedCents, Map<String, RefundHistory> history);
   void updateInstrumentNumber(String initiativeId, String userId, int nInstr, String status);

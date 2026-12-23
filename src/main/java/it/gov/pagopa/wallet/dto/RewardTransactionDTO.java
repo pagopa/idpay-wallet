@@ -37,4 +37,8 @@ public class RewardTransactionDTO extends TransactionDTO {
 
   private Boolean extendedAuthorization;
 
+  private String eventType;
+  private String reversalDestination;
+  private Long partialReversalAmountCents;
+
 }
