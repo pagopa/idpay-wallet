@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
@@ -53,6 +54,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Stream;
 
@@ -641,6 +643,16 @@ class WalletServiceTest {
                 any(TransactionBarCodeCreationRequest.class),
                 anyString()
         )).thenReturn(mockEnrichedResponse());
+        Mockito.when(initiativeRestConnector.getInitiativeBeneficiaryView(INITIATIVE_ID))
+                .thenReturn(initiativeWithExtendedVoucher(null));
+    }
+
+    private static InitiativeDTO initiativeWithExtendedVoucher(Boolean enabled) {
+        InitiativeGeneralDTO general = new InitiativeGeneralDTO();
+        general.setExtendedVoucherEnabled(enabled);
+        InitiativeDTO initiative = new InitiativeDTO();
+        initiative.setGeneral(general);
+        return initiative;
     }
 
     private TransactionBarCodeEnrichedResponse mockEnrichedResponse() {
@@ -1375,6 +1387,18 @@ class WalletServiceTest {
         assertEquals(List.of(WALLET_DTO), result.getInitiativeList());
     }
 
+    @ParameterizedTest
+    @CsvSource({"-1, 0", "0, 1", "1, 1"})
+    void getInitiativeList_followsTheInitiativeWhenThereIsNoVoucher(int daysToTheEnd, int expectedWallets) {
+        when(walletRepositoryMock.findByUserId(USER_ID))
+                .thenReturn(new ArrayList<>(List.of(testWallet)));
+        when(initiativeRestConnector.getInitiativeBeneficiaryView(INITIATIVE_ID))
+                .thenReturn(initiativeWithEndDate(LocalDate.now(ZoneId.of("Europe/Rome")).plusDays(daysToTheEnd)));
+        when(walletMapper.toInitiativeDTO(testWallet)).thenReturn(WALLET_DTO);
+
+        assertEquals(expectedWallets, walletService.getInitiativeList(USER_ID).getInitiativeList().size());
+    }
+
     private InitiativeDTO initiativeWithEndDate(LocalDate endDate) {
         InitiativeGeneralDTO general = new InitiativeGeneralDTO();
         general.setEndDate(endDate);
@@ -1392,6 +1416,32 @@ class WalletServiceTest {
         BeneficiaryCounterRequestDTO counterRequest = new BeneficiaryCounterRequestDTO(EVALUATION_ONBOARDING_OK.getBeneficiaryBudgetCents(), EVALUATION_ONBOARDING_OK.getFamilyId());
         Mockito.verify(rewardCalculatorRestConnector, Mockito.times(1))
                 .createOnboardingCounters(INITIATIVE_ID, USER_ID, counterRequest);
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"false, false", "true, true", "null, true"}, nullValues = "null")
+    void createWalletIssuesTheExtendedVoucherUnlessDisabled(Boolean configured, boolean issued) {
+        when(initiativeRestConnector.getInitiativeBeneficiaryView(INITIATIVE_ID))
+                .thenReturn(initiativeWithExtendedVoucher(configured));
+        Mockito.when(walletMapper.map(any())).thenReturn(testWallet);
+
+        walletService.createWallet(EVALUATION_ONBOARDING_OK);
+
+        verify(paymentRestConnector, times(issued ? 1 : 0)).createExtendedTransaction(any(), anyString());
+        verify(walletRepositoryMock).save(testWallet);
+        assertEquals(issued, testWallet.getVoucherStartDate() != null);
+        assertEquals(issued, testWallet.getVoucherEndDate() != null);
+    }
+
+    @Test
+    void createWalletFailsWhenTheVoucherConfigurationIsNotReadable() {
+        when(initiativeRestConnector.getInitiativeBeneficiaryView(INITIATIVE_ID)).thenReturn(null);
+
+        assertThrows(InitiativeInvocationException.class, () -> walletService.createWallet(EVALUATION_ONBOARDING_OK));
+
+        verifyNoInteractions(rewardCalculatorRestConnector);
+        verify(paymentRestConnector, never()).createExtendedTransaction(any(), anyString());
+        verify(walletRepositoryMock, never()).save(any());
     }
 
     @Test

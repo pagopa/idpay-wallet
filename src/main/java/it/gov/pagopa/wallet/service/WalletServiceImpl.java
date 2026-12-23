@@ -419,8 +419,8 @@ public class WalletServiceImpl implements WalletService {
 
     return initiativeEndDate != null
         && initiativeEndDate.isBefore(requestDate)
-        && wallet.getVoucherEndDate() != null
-        && wallet.getVoucherEndDate().isBefore(requestDate);
+        && (wallet.getVoucherEndDate() == null
+        || wallet.getVoucherEndDate().isBefore(requestDate));
   }
 
   @Override
@@ -446,6 +446,8 @@ public class WalletServiceImpl implements WalletService {
 //        || WalletConstants.STATUS_JOINED.equals(evaluationDTO.getStatus())
     ) {
 
+      boolean extendedVoucherEnabled = isExtendedVoucherEnabled(evaluationDTO.getInitiativeId());
+
       BeneficiaryCounterRequestDTO counterRequest = new BeneficiaryCounterRequestDTO(evaluationDTO.getBeneficiaryBudgetCents(), evaluationDTO.getFamilyId());
       rewardCalculatorRestConnector.createOnboardingCounters(
           sanitizedInitiativeId, sanitizedUserId, counterRequest);
@@ -469,14 +471,16 @@ public class WalletServiceImpl implements WalletService {
         wallet.setNInstr(1);
       }
 
-      log.info("[POST_PAYMENT_BAR_CODE_EXTENDED] Create the vocuher and return his start and end Date");
-      TransactionBarCodeEnrichedResponse response = paymentRestConnector.createExtendedTransaction(TransactionBarCodeCreationRequest
-              .builder()
-              .initiativeId(evaluationDTO.getInitiativeId())
-              .voucherAmountCents(evaluationDTO.getBeneficiaryBudgetCents())
-              .build(), evaluationDTO.getUserId());
-      wallet.setVoucherStartDate(Utilities.getLocalDate(response.getTrxDate(), ZONE_ID));
-      wallet.setVoucherEndDate(Utilities.getLocalDate(response.getTrxEndDate(), ZONE_ID));
+      if (extendedVoucherEnabled) {
+        log.info("[POST_PAYMENT_BAR_CODE_EXTENDED] Create the vocuher and return his start and end Date");
+        TransactionBarCodeEnrichedResponse response = paymentRestConnector.createExtendedTransaction(TransactionBarCodeCreationRequest
+                .builder()
+                .initiativeId(evaluationDTO.getInitiativeId())
+                .voucherAmountCents(evaluationDTO.getBeneficiaryBudgetCents())
+                .build(), evaluationDTO.getUserId());
+        wallet.setVoucherStartDate(Utilities.getLocalDate(response.getTrxDate(), ZONE_ID));
+        wallet.setVoucherEndDate(Utilities.getLocalDate(response.getTrxEndDate(), ZONE_ID));
+      }
       LocalDateTime now = LocalDateTime.now(ZONE_ID);
       wallet.setLastCounterUpdate(now);
       wallet.setCreatedAt(now);
@@ -490,6 +494,15 @@ public class WalletServiceImpl implements WalletService {
     }
 
     performanceLog(startTime, "CREATE_WALLET");
+  }
+
+  private boolean isExtendedVoucherEnabled(String initiativeId) {
+    InitiativeDTO initiative = initiativeRestConnector.getInitiativeBeneficiaryView(initiativeId);
+    if (initiative == null || initiative.getGeneral() == null) {
+      throw new InitiativeInvocationException(
+          "Cannot read the voucher configuration of initiative [%s]".formatted(sanitizeString(initiativeId)));
+    }
+    return !Boolean.FALSE.equals(initiative.getGeneral().getExtendedVoucherEnabled());
   }
 
   @Override
