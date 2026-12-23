@@ -41,6 +41,7 @@ import org.mockito.MockitoAnnotations;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.messaging.Message;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
@@ -62,6 +63,7 @@ import static it.gov.pagopa.wallet.constants.WalletConstants.STATUS_KO;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith({SpringExtension.class, MockitoExtension.class})
@@ -438,7 +440,7 @@ class WalletServiceTest {
     private static final RewardDTO REWARD_DTO =
             RewardDTO.builder()
                     .accruedRewardCents(TEST_AMOUNT)
-                    .counters(new Counters(false, 1L, TEST_AMOUNT, TEST_AMOUNT, TEST_ACCRUED, TEST_VERSION))
+                    .counters(new Counters(false, 1L, TEST_AMOUNT, TEST_AMOUNT, TEST_ACCRUED, TEST_VERSION, null))
                     .build();
 
     private static final RewardTransactionDTO REWARD_TRX_DTO_REWARDED =
@@ -1672,40 +1674,64 @@ class WalletServiceTest {
     }
 
     @SneakyThrows
-    @Test
-    void processTransaction_captured_reward_populated() {
-        Mockito.when(
-                        walletUpdatesRepositoryMock.rewardTransaction(
-                                any(),
-                                any(),
-                                any(),
-                                any(),
-                                any(),
-                                any())
-                )
-                .thenReturn(testWallet);
-        walletService.processTransaction(MessageBuilder.withPayload(objectMapper
-                .writeValueAsString(REWARD_TRX_DTO_SYNC_CAPTURED_REWARDS)).build());
+    @ParameterizedTest
+    @ValueSource(longs = {0, 100})
+    void processTransaction_captured_updatesOnlyTheBalance(long availableCents) {
+        Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID, INITIATIVE_ID))
+                .thenReturn(Optional.of(testWallet));
+
+        walletService.processTransaction(barcodeEvent("CAPTURED", availableCents));
+
+        verify(walletUpdatesRepositoryMock).updateBalance(INITIATIVE_ID, USER_ID, availableCents, TEST_VERSION);
+        Mockito.verifyNoMoreInteractions(walletUpdatesRepositoryMock);
+        verify(walletRepositoryMock, never()).save(any());
     }
 
     @SneakyThrows
     @Test
-    void processTransaction_captured_reward_populated_with_wallet() {
-        Mockito.when(
-                        walletUpdatesRepositoryMock.rewardTransaction(
-                                any(),
-                                any(),
-                                any(),
-                                any(),
-                                any(),
-                                any())
-                )
-                .thenReturn(testWallet);
-        Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID,INITIATIVE_ID))
-                .thenReturn(Optional.of(testWallet));
+    void processTransaction_captured_updatesTheFamilyBalanceWithoutCountingTheRewardAgain() {
+        Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID, INITIATIVE_ID))
+                .thenReturn(Optional.of(TEST_WALLET_FAMILY));
+        Mockito.when(walletUpdatesRepositoryMock.rewardFamilyTransaction(any(), any(), any(), any(), any())).thenReturn(true);
+
+        walletService.processTransaction(barcodeEvent("CAPTURED", 100L));
+
+        verify(walletUpdatesRepositoryMock).rewardFamilyTransaction(
+                eq(INITIATIVE_ID), eq(FAMILY_ID), any(), eq(100L), eq(TEST_VERSION));
+        Mockito.verifyNoMoreInteractions(walletUpdatesRepositoryMock);
+    }
+
+    @SneakyThrows
+    @Test
+    void processTransaction_captured_withoutAvailableBalanceLeavesTheWalletUnchanged() {
         walletService.processTransaction(MessageBuilder.withPayload(
                 objectMapper.writeValueAsString(REWARD_TRX_DTO_SYNC_CAPTURED_REWARDS)).build());
-        verify(walletRepositoryMock).save(any());
+
+        Mockito.verifyNoInteractions(walletRepositoryMock, walletUpdatesRepositoryMock);
+    }
+
+    @SneakyThrows
+    @ParameterizedTest
+    @ValueSource(strings = {"AUTHORIZED", "CANCELLED"})
+    void processTransaction_usesTheAvailableBalanceSentByPayment(String status) {
+        Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID, INITIATIVE_ID))
+                .thenReturn(Optional.of(testWallet.toBuilder().counterVersion(TEST_VERSION - 1).build()));
+
+        walletService.processTransaction(barcodeEvent(status, 77L));
+
+        verify(walletUpdatesRepositoryMock).rewardTransaction(
+                eq(INITIATIVE_ID), eq(USER_ID), any(), eq(77L), eq(TEST_AMOUNT), eq(TEST_VERSION));
+    }
+
+    @SneakyThrows
+    private Message<String> barcodeEvent(String status, long availableCents) {
+        RewardDTO reward = RewardDTO.builder()
+                .accruedRewardCents(TEST_AMOUNT)
+                .counters(new Counters(false, 1L, TEST_AMOUNT, TEST_AMOUNT, TEST_ACCRUED, TEST_VERSION, availableCents))
+                .build();
+        return MessageBuilder.withPayload(objectMapper.writeValueAsString(RewardTransactionDTO.builder()
+                .userId(USER_ID).channel("BARCODE").status(status).elaborationDateTime(LocalDateTime.now())
+                .rewards(Map.of(INITIATIVE_ID, reward)).build())).build();
     }
 
     @SneakyThrows
