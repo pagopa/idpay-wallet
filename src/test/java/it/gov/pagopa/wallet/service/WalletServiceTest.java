@@ -1728,28 +1728,28 @@ class WalletServiceTest {
     @ParameterizedTest
     @ValueSource(longs = {0, 100})
     void processTransaction_captured_updatesOnlyTheBalance(long availableCents) {
-        Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID, INITIATIVE_ID))
+        when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID, INITIATIVE_ID))
                 .thenReturn(Optional.of(testWallet));
 
         walletService.processTransaction(barcodeEvent("CAPTURED", availableCents));
 
         verify(walletUpdatesRepositoryMock).updateBalance(INITIATIVE_ID, USER_ID, availableCents, TEST_VERSION);
-        Mockito.verifyNoMoreInteractions(walletUpdatesRepositoryMock);
+        verifyNoMoreInteractions(walletUpdatesRepositoryMock);
         verify(walletRepositoryMock, never()).save(any());
     }
 
     @SneakyThrows
     @Test
     void processTransaction_captured_updatesTheFamilyBalanceWithoutCountingTheRewardAgain() {
-        Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID, INITIATIVE_ID))
+        when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID, INITIATIVE_ID))
                 .thenReturn(Optional.of(TEST_WALLET_FAMILY));
-        Mockito.when(walletUpdatesRepositoryMock.rewardFamilyTransaction(any(), any(), any(), any(), any())).thenReturn(true);
+        when(walletUpdatesRepositoryMock.rewardFamilyTransaction(any(), any(), any(), any(), any())).thenReturn(true);
 
         walletService.processTransaction(barcodeEvent("CAPTURED", 100L));
 
         verify(walletUpdatesRepositoryMock).rewardFamilyTransaction(
                 eq(INITIATIVE_ID), eq(FAMILY_ID), any(), eq(100L), eq(TEST_VERSION));
-        Mockito.verifyNoMoreInteractions(walletUpdatesRepositoryMock);
+        verifyNoMoreInteractions(walletUpdatesRepositoryMock);
     }
 
     @SneakyThrows
@@ -1758,14 +1758,14 @@ class WalletServiceTest {
         walletService.processTransaction(MessageBuilder.withPayload(
                 objectMapper.writeValueAsString(REWARD_TRX_DTO_SYNC_CAPTURED_REWARDS)).build());
 
-        Mockito.verifyNoInteractions(walletRepositoryMock, walletUpdatesRepositoryMock);
+        verifyNoInteractions(walletRepositoryMock, walletUpdatesRepositoryMock);
     }
 
     @SneakyThrows
     @ParameterizedTest
     @ValueSource(strings = {"AUTHORIZED", "CANCELLED"})
     void processTransaction_usesTheAvailableBalanceSentByPayment(String status) {
-        Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID, INITIATIVE_ID))
+        when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID, INITIATIVE_ID))
                 .thenReturn(Optional.of(testWallet.toBuilder().counterVersion(TEST_VERSION - 1).build()));
 
         walletService.processTransaction(barcodeEvent(status, 77L));
@@ -3140,7 +3140,7 @@ class WalletServiceTest {
     @Test
     void processTransaction_ko_expired() {
 
-        Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID,INITIATIVE_ID))
+        when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID,INITIATIVE_ID))
                 .thenReturn(Optional.of(testWallet));
 
         Mockito.doAnswer(
@@ -3169,7 +3169,7 @@ class WalletServiceTest {
     @Test
     void processTransaction_ko_unparsable() {
 
-        Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID,INITIATIVE_ID))
+        when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID,INITIATIVE_ID))
                 .thenReturn(Optional.of(testWallet));
 
         Mockito.doAnswer(
