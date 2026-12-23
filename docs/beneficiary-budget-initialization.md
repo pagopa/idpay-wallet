@@ -9,9 +9,13 @@ Wallet posts the original initiative ID, user ID, optional family ID and initial
 amount in cents (`beneficiaryBudgetCents`) to
 `POST /idpay/internal/payment/beneficiary-budgets`. Payment returns `204` for a new
 initialization or an identical replay. Successful initialization is followed by the
-existing automatic extended barcode issuance, Wallet persistence, Timeline and audit.
+automatic extended barcode issuance, when enabled, Wallet persistence, Timeline and audit.
 `JOINED` does not initialize a budget or issue a barcode. Extended barcode issuance is
-unchanged and remains independent of payment instrument/channel routing.
+independent of payment instrument/channel routing.
+
+The extended barcode is issued unless the initiative sets `extendedVoucherEnabled` to
+`false`. Wallet reads this setting before initializing the budget, so a failed read
+leaves neither a budget nor a wallet.
 
 Coordinate compatible Payment and Wallet releases so both services support the same
 endpoint and request contract. No existing beneficiary-budget state needs to be carried
