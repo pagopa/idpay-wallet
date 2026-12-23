@@ -649,7 +649,7 @@ public class WalletServiceImpl implements WalletService {
               rewardTransactionDTO.getRewards().forEach((initiativeId, reward) -> {
                   log.info("[PROCESS_TRANSACTION][CAPTURED] Updating wallet from captured transaction. trxId={} userId={} initiativeId={} accruedRewardCents={}",
                           trxId, userId, initiativeId, reward.getAccruedRewardCents());
-                  updateWalletFromTransactionCaptured(initiativeId, rewardTransactionDTO.getUserId(), reward.getAccruedRewardCents());
+                  updateWalletFromTransactionCaptured(initiativeId, rewardTransactionDTO, reward.getCounters());
               });
           }
       }
@@ -909,18 +909,27 @@ public class WalletServiceImpl implements WalletService {
   }
 
 
-  private void updateWalletFromTransactionCaptured(String initiativeId, String userId, Long accruedRewardCents ) {
+  /** Rewards and transaction count were already updated at authorization: the capture changes only the balance. */
+  private void updateWalletFromTransactionCaptured(String initiativeId, RewardTransactionDTO rewardTransactionDTO, Counters counters) {
+      String userId = rewardTransactionDTO.getUserId();
+      if (counters == null || counters.getAvailableCents() == null) {
+          log.warn("[UPDATE_WALLET_FROM_TRANSACTION_CAPTURED] No available balance in transaction {}, wallet not updated",
+                  rewardTransactionDTO.getId());
+          return;
+      }
       Wallet userWallet = walletRepository.findByUserIdAndInitiativeId(userId, initiativeId).orElse(null);
       if (userWallet == null) {
           log.info("[UPDATE_WALLET_FROM_TRANSACTION_CAPTURED] No wallet found for user {} and initiativeId {}",
                   userId, initiativeId);
           return;
       }
-      userWallet.setAmountCents(0L);
-      userWallet.setAccruedCents(userWallet.getAccruedCents() == 0L ? accruedRewardCents : userWallet.getAccruedCents());
-      userWallet.setUpdateDate(LocalDateTime.now(ZONE_ID));
-      walletRepository.save(userWallet);
+      if (userWallet.getFamilyId() == null) {
+          walletUpdatesRepository.updateBalance(initiativeId, userId, counters.getAvailableCents(), counters.getVersion());
+      } else {
+          updateFamilyBalance(initiativeId, rewardTransactionDTO, counters, userWallet);
+      }
   }
+
   private void updateWalletFromTransaction(
       String initiativeId,
       RewardTransactionDTO rewardTransactionDTO,
@@ -957,19 +966,7 @@ public class WalletServiceImpl implements WalletService {
               userWallet.getFamilyId(),
               counters.getTotalRewardCents());
 
-      boolean updateResult =
-              walletUpdatesRepository.rewardFamilyTransaction(
-                      initiativeId,
-                      userWallet.getFamilyId(),
-                      rewardTransactionDTO.getElaborationDateTime(),
-                      userWallet.getInitialAmountCents() - counters.getTotalRewardCents(),
-                      counters.getVersion());
-
-      if (!updateResult) {
-        throw new WalletUpdateException(
-                "[UPDATE_WALLET_FROM_TRANSACTION][FAMILY_WALLET] Something went wrong updating wallet(s) of family having id: %s"
-                        .formatted(userWallet.getFamilyId()));
-      }
+      updateFamilyBalance(initiativeId, rewardTransactionDTO, counters, userWallet);
     }
     if(!userWallet.getCounterHistory().contains(counters.getVersion())){
       userWallet.getCounterHistory().add(counters.getVersion());
@@ -987,12 +984,34 @@ public class WalletServiceImpl implements WalletService {
     }
   }
 
+  private void updateFamilyBalance(String initiativeId, RewardTransactionDTO rewardTransactionDTO, Counters counters, Wallet userWallet) {
+    boolean updateResult =
+            walletUpdatesRepository.rewardFamilyTransaction(
+                    initiativeId,
+                    userWallet.getFamilyId(),
+                    rewardTransactionDTO.getElaborationDateTime(),
+                    availableBalance(counters, userWallet),
+                    counters.getVersion());
+
+    if (!updateResult) {
+      throw new WalletUpdateException(
+              "[UPDATE_WALLET_FROM_TRANSACTION][FAMILY_WALLET] Something went wrong updating wallet(s) of family having id: %s"
+                      .formatted(userWallet.getFamilyId()));
+    }
+  }
+
+  private static Long availableBalance(Counters counters, Wallet userWallet) {
+    return counters.getAvailableCents() != null
+            ? counters.getAvailableCents()
+            : Long.valueOf(userWallet.getInitialAmountCents() - counters.getTotalRewardCents());
+  }
+
   private void rewardUserTransaction(String initiativeId, RewardTransactionDTO rewardTransactionDTO, Counters counters, Wallet userWallet) {
     if(userWallet.getCounterVersion() < counters.getVersion()) {
       walletUpdatesRepository.rewardTransaction(initiativeId,
               rewardTransactionDTO.getUserId(),
               rewardTransactionDTO.getElaborationDateTime(),
-              userWallet.getInitialAmountCents() - counters.getTotalRewardCents(),
+              availableBalance(counters, userWallet),
               counters.getTotalRewardCents(),
               counters.getVersion());
     }

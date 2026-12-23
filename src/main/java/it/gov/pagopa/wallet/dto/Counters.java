@@ -13,4 +13,6 @@ public class Counters {
   private Long initiativeBudgetCents;
   private Long totalAmountCents;
   private Long version;
+  /** Balance still spendable, sent only when Payment owns the budget */
+  private Long availableCents;
 }
