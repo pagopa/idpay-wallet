@@ -642,7 +642,7 @@ class WalletServiceTest {
                 any(TransactionBarCodeCreationRequest.class),
                 anyString()
         )).thenReturn(mockEnrichedResponse());
-        Mockito.when(initiativeRestConnector.getInitiativeBeneficiaryView(INITIATIVE_ID))
+        when(initiativeRestConnector.getInitiativeBeneficiaryView(INITIATIVE_ID))
                 .thenReturn(initiativeWithExtendedVoucher(null));
     }
 
@@ -1425,7 +1425,7 @@ class WalletServiceTest {
     void createWalletIssuesTheExtendedVoucherUnlessDisabled(Boolean configured, boolean issued) {
         when(initiativeRestConnector.getInitiativeBeneficiaryView(INITIATIVE_ID))
                 .thenReturn(initiativeWithExtendedVoucher(configured));
-        Mockito.when(walletMapper.map(any())).thenReturn(testWallet);
+        when(walletMapper.map(any())).thenReturn(testWallet);
 
         walletService.createWallet(EVALUATION_ONBOARDING_OK);
 
