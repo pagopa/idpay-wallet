@@ -1,14 +1,13 @@
 package it.gov.pagopa.wallet.connector;
 
 import feign.FeignException;
-import it.gov.pagopa.wallet.dto.*;
+import it.gov.pagopa.wallet.dto.payment.BeneficiaryBudgetInitializationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeCreationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeEnrichedResponse;
-import it.gov.pagopa.wallet.exception.custom.*;
+import it.gov.pagopa.wallet.exception.custom.InitiativeInvalidException;
+import it.gov.pagopa.wallet.exception.custom.PaymentInvocationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 import static it.gov.pagopa.wallet.constants.WalletConstants.ExceptionCode.INITIATIVE_ENDED;
 import static it.gov.pagopa.wallet.constants.WalletConstants.ExceptionMessage.*;
@@ -19,9 +18,19 @@ public class PaymentRestConnectorImpl implements PaymentRestConnector {
 
   private final PaymentRestClient paymentRestClient;
 
-  public PaymentRestConnectorImpl(
-          PaymentRestClient paymentRestClient) {
+  public PaymentRestConnectorImpl(PaymentRestClient paymentRestClient) {
     this.paymentRestClient = paymentRestClient;
+  }
+
+  @Override
+  public void initializeBeneficiaryBudget(BeneficiaryBudgetInitializationRequest request) {
+    try {
+      paymentRestClient.initializeBeneficiaryBudget(request);
+    } catch (FeignException e) {
+      log.error("[INITIALIZE_BENEFICIARY_BUDGET] Payment invocation failed (status {})", e.status());
+      // Feign exceptions can retain the request and response bodies.
+      throw new PaymentInvocationException(ERROR_PAYMENT_INVOCATION_MSG);
+    }
   }
 
     @Override
