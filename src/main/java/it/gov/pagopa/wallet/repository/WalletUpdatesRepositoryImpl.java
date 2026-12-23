@@ -122,6 +122,21 @@ public class WalletUpdatesRepositoryImpl implements WalletUpdatesRepository {
 
 
     @Override
+    public void applyReversal(String initiativeId, String userId, Long amountCents, Long accruedCents, Long counterVersion, Long trxNumber) {
+        LocalDateTime now = LocalDateTime.now(ZONE_ID);
+        mongoTemplate.updateFirst(Query.query(Criteria.where(FIELD_INITIATIVE_ID).is(initiativeId)
+                        .and(FIELD_USER_ID).is(userId)
+                        .orOperator(Criteria.where(FIELD_COUNTER_VERSION).lt(counterVersion),
+                                Criteria.where(FIELD_COUNTER_VERSION).is(null))),
+                new Update().set(FIELD_AMOUNT_CENTS, amountCents)
+                        .set(FIELD_ACCRUED_CENTS, accruedCents)
+                        .set(FIELD_NTRX, trxNumber)
+                        .set(FIELD_COUNTER_VERSION, counterVersion)
+                        .set(FIELD_LAST_COUNTER_UPDATE, now)
+                        .set(FIELD_UPDATE_DATE, now), Wallet.class);
+    }
+
+    @Override
     public boolean rewardFamilyTransaction(
             String initiativeId, String familyId, LocalDateTime trxElaborationTimestamp, Long amountCents, Long counterVersion) {
 

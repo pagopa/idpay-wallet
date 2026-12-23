@@ -19,8 +19,10 @@ import it.gov.pagopa.wallet.event.producer.NotificationProducer;
 import it.gov.pagopa.wallet.event.producer.TimelineProducer;
 import it.gov.pagopa.wallet.exception.WalletUpdateException;
 import it.gov.pagopa.wallet.exception.custom.*;
+import it.gov.pagopa.wallet.model.RewardRule;
 import it.gov.pagopa.wallet.model.Wallet;
 import it.gov.pagopa.wallet.model.Wallet.RefundHistory;
+import it.gov.pagopa.wallet.repository.RewardRuleRepository;
 import it.gov.pagopa.wallet.repository.WalletRepository;
 import it.gov.pagopa.wallet.repository.WalletUpdatesRepository;
 import it.gov.pagopa.wallet.utils.AuditUtilities;
@@ -37,11 +39,13 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.messaging.Message;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
@@ -87,6 +91,8 @@ class WalletServiceTest {
     WalletRepository walletRepositoryMock;
     @MockitoBean
     WalletUpdatesRepository walletUpdatesRepositoryMock;
+    @MockitoBean
+    RewardRuleRepository rewardRuleRepositoryMock;
     @MockitoBean
     PaymentInstrumentRestConnector paymentInstrumentRestConnector;
     @MockitoBean
@@ -1638,6 +1644,22 @@ class WalletServiceTest {
 
     @SneakyThrows
     @Test
+    void processCitizenReversalProjectsAuthoritativeBalance() {
+        Wallet wallet = Wallet.builder().initialAmountCents(10000L).build();
+        Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID, INITIATIVE_ID))
+                .thenReturn(Optional.of(wallet));
+        RewardTransactionDTO transaction = RewardTransactionDTO.builder().id("trx")
+                .userId(USER_ID).initiativeId(INITIATIVE_ID).status("CAPTURED")
+                .eventType("TRANSACTION_PARTIAL_REVERSAL").reversalDestination("CITIZEN")
+                .rewards(Map.of(INITIATIVE_ID, RewardDTO.builder().accruedRewardCents(6000L)
+                        .counters(new Counters(false, 1L, 6000L, 10000L, 10000L, 2L)).build())).build();
+        walletService.processTransaction(MessageBuilder.withPayload(objectMapper.writeValueAsString(transaction)).build());
+        verify(walletUpdatesRepositoryMock).applyReversal(INITIATIVE_ID, USER_ID, 4000L, 6000L, 2L, 1L);
+        verify(walletRepositoryMock, never()).save(any());
+    }
+
+    @SneakyThrows
+    @Test
     void processTransaction_ok_counter_valid() {
         Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID,INITIATIVE_ID))
                 .thenReturn(Optional.of(testWallet));
@@ -1757,6 +1779,72 @@ class WalletServiceTest {
         walletService.processTransaction(MessageBuilder.withPayload(
                 objectMapper.writeValueAsString(REWARD_TRX_DTO_SYNC_CAPTURED_REWARDS)).build());
         verify(walletRepositoryMock).save(any());
+    }
+
+    @SneakyThrows
+    @ParameterizedTest
+    @MethodSource("capturedBalanceByMaxTrx")
+    void processTransaction_captured_appliesInitiativeUsageRule(Optional<RewardRule> rewardRule, long expectedAmountCents) {
+        Mockito.when(rewardRuleRepositoryMock.findById(INITIATIVE_ID)).thenReturn(rewardRule);
+        Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID, INITIATIVE_ID))
+                .thenReturn(Optional.of(testWallet));
+
+        walletService.processTransaction(MessageBuilder.withPayload(
+                objectMapper.writeValueAsString(REWARD_TRX_DTO_SYNC_CAPTURED_REWARDS)).build());
+
+        ArgumentCaptor<Wallet> saved = ArgumentCaptor.forClass(Wallet.class);
+        verify(walletRepositoryMock).save(saved.capture());
+        assertEquals(expectedAmountCents, saved.getValue().getAmountCents());
+        assertEquals(TEST_ACCRUED, saved.getValue().getAccruedCents());
+    }
+
+    private static Stream<Arguments> capturedBalanceByMaxTrx() {
+        return Stream.of(
+                Arguments.of(Optional.of(rewardRuleWithMaxTrx(null)), TEST_AMOUNT),
+                Arguments.of(Optional.of(rewardRuleWithMaxTrx(5L)), TEST_AMOUNT),
+                Arguments.of(Optional.of(rewardRuleWithMaxTrx(1L)), 0L),
+                Arguments.of(Optional.of(rewardRuleWithMaxTrx(0L)), 0L),
+                Arguments.of(Optional.of(rewardRuleWithTrxCount(2L, false)), 0L),
+                Arguments.of(Optional.of(rewardRuleWithTrxCount(2L, true)), TEST_AMOUNT),
+                Arguments.of(Optional.empty(), 0L));
+    }
+
+    @SneakyThrows
+    @Test
+    void processTransaction_captured_duplicateOnMultiTransactionInitiative_keepsBalanceAndAccrued() {
+        Mockito.when(rewardRuleRepositoryMock.findById(INITIATIVE_ID))
+                .thenReturn(Optional.of(rewardRuleWithMaxTrx(null)));
+        Mockito.when(walletRepositoryMock.findByUserIdAndInitiativeId(USER_ID, INITIATIVE_ID))
+                .thenReturn(Optional.of(testWallet));
+        Message<String> captured = MessageBuilder.withPayload(
+                objectMapper.writeValueAsString(REWARD_TRX_DTO_SYNC_CAPTURED_REWARDS)).build();
+
+        walletService.processTransaction(captured);
+        walletService.processTransaction(captured);
+
+        ArgumentCaptor<Wallet> saved = ArgumentCaptor.forClass(Wallet.class);
+        verify(walletRepositoryMock, Mockito.times(2)).save(saved.capture());
+        saved.getAllValues().forEach(wallet -> {
+            assertEquals(TEST_AMOUNT, wallet.getAmountCents());
+            assertEquals(TEST_ACCRUED, wallet.getAccruedCents());
+        });
+    }
+
+    private static RewardRule rewardRuleWithMaxTrx(Long maxTrx) {
+        return RewardRule.builder()
+                .id(INITIATIVE_ID)
+                .initiativeConfig(RewardRule.InitiativeConfig.builder().maxTrx(maxTrx).build())
+                .build();
+    }
+
+    private static RewardRule rewardRuleWithTrxCount(Long to, boolean toIncluded) {
+        return RewardRule.builder().id(INITIATIVE_ID)
+                .initiativeConfig(RewardRule.InitiativeConfig.builder()
+                        .trxRule(RewardRule.TrxRule.builder()
+                                .trxCount(RewardRule.TrxCount.builder().to(to).toIncluded(toIncluded).build())
+                                .build())
+                        .build())
+                .build();
     }
 
     @SneakyThrows

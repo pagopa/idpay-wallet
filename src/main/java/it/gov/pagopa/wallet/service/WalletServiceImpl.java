@@ -24,8 +24,10 @@ import it.gov.pagopa.wallet.event.producer.NotificationProducer;
 import it.gov.pagopa.wallet.event.producer.TimelineProducer;
 import it.gov.pagopa.wallet.exception.WalletUpdateException;
 import it.gov.pagopa.wallet.exception.custom.*;
+import it.gov.pagopa.wallet.model.RewardRule;
 import it.gov.pagopa.wallet.model.Wallet;
 import it.gov.pagopa.wallet.model.Wallet.RefundHistory;
+import it.gov.pagopa.wallet.repository.RewardRuleRepository;
 import it.gov.pagopa.wallet.repository.WalletRepository;
 import it.gov.pagopa.wallet.repository.WalletUpdatesRepository;
 import it.gov.pagopa.wallet.utils.AuditUtilities;
@@ -64,6 +66,7 @@ public class WalletServiceImpl implements WalletService {
   public static final String SERVICE_ENROLL_INSTRUMENT_CODE = "ENROLL_INSTRUMENT_CODE";
   private final WalletRepository walletRepository;
   private final WalletUpdatesRepository walletUpdatesRepository;
+  private final RewardRuleRepository rewardRuleRepository;
   private final PaymentInstrumentRestConnector paymentInstrumentRestConnector;
   private final PaymentRestConnector paymentRestConnector;
   private final OnboardingRestConnector onboardingRestConnector;
@@ -90,6 +93,7 @@ public class WalletServiceImpl implements WalletService {
 
     public WalletServiceImpl(WalletRepository walletRepository,
                              WalletUpdatesRepository walletUpdatesRepository,
+                             RewardRuleRepository rewardRuleRepository,
                              PaymentInstrumentRestConnector paymentInstrumentRestConnector,
                              PaymentRestConnector  paymentRestConnector,
                              OnboardingRestConnector onboardingRestConnector,
@@ -114,6 +118,7 @@ public class WalletServiceImpl implements WalletService {
                              @Value("${app.delete.delayTime}") long delay) {
     this.walletRepository = walletRepository;
     this.walletUpdatesRepository = walletUpdatesRepository;
+    this.rewardRuleRepository = rewardRuleRepository;
     this.paymentInstrumentRestConnector = paymentInstrumentRestConnector;
     this.paymentRestConnector = paymentRestConnector;
     this.onboardingRestConnector = onboardingRestConnector;
@@ -570,6 +575,19 @@ public class WalletServiceImpl implements WalletService {
       log.info("[PROCESS_TRANSACTION] Received transaction: trxId={} userId={} status={} channel={} rewardsCount={} extendedAuthorization={}",
               trxId, userId, trxStatus, channel, rewardsCount, rewardTransactionDTO.getExtendedAuthorization());
 
+      boolean partialReversal = "TRANSACTION_PARTIAL_REVERSAL".equals(rewardTransactionDTO.getEventType());
+      if (partialReversal || (SyncTrxStatus.REFUNDED.name().equals(trxStatus)
+              && rewardTransactionDTO.getReversalDestination() != null
+              && !"INITIATIVE".equals(rewardTransactionDTO.getReversalDestination()))) {
+          try {
+              applyCitizenReversal(rewardTransactionDTO);
+          } catch (RuntimeException e) {
+              sendToQueueError(e, rewardTransactionDTOMessage, MessageBuilder.withPayload(rewardTransactionDTO),
+                      transactionServer, transactionTopic, true);
+          }
+          return;
+      }
+
       // --- BRANCH: CAPTURED ---
       captured(trxStatus, trxId, userId, rewardsCount, rewardTransactionDTO);
 
@@ -594,6 +612,25 @@ public class WalletServiceImpl implements WalletService {
       log.info("[PROCESS_TRANSACTION] Completed processing for trxId={} userId={} status={} in {} ms",
               trxId, userId, trxStatus, elapsed);
       performanceLog(startTime, SERVICE_PROCESS_TRANSACTION);
+  }
+
+  private void applyCitizenReversal(RewardTransactionDTO transaction) {
+      if (!"CITIZEN".equals(transaction.getReversalDestination())) {
+          throw new WalletUpdateException("Invalid citizen reversal destination");
+      }
+      String initiativeId = transaction.getInitiativeId();
+      RewardDTO reward = transaction.getRewards() == null ? null : transaction.getRewards().get(initiativeId);
+      Counters counters = reward == null ? null : reward.getCounters();
+      Wallet wallet = findByInitiativeIdAndUserId(initiativeId, transaction.getUserId());
+      if (wallet.getFamilyId() != null || counters == null || counters.getVersion() == null
+              || counters.getTotalRewardCents() == null || counters.getTrxNumber() == null
+              || counters.getTotalRewardCents() < 0 || counters.getTotalRewardCents() > wallet.getInitialAmountCents()
+              || counters.getTrxNumber() < 0) {
+          throw new WalletUpdateException("Invalid or unsupported reversal counter snapshot");
+      }
+      walletUpdatesRepository.applyReversal(initiativeId, transaction.getUserId(),
+              wallet.getInitialAmountCents() - counters.getTotalRewardCents(), counters.getTotalRewardCents(),
+              counters.getVersion(), counters.getTrxNumber());
   }
 
   private void rewardedOrOthers(String trxId, String userId, String trxStatus, String channel, Integer rewardsCount, RewardTransactionDTO rewardTransactionDTO, long startTime) {
@@ -916,11 +953,36 @@ public class WalletServiceImpl implements WalletService {
                   userId, initiativeId);
           return;
       }
-      userWallet.setAmountCents(0L);
+      if (!isMultiTransaction(initiativeId)) {
+          userWallet.setAmountCents(0L);
+      }
       userWallet.setAccruedCents(userWallet.getAccruedCents() == 0L ? accruedRewardCents : userWallet.getAccruedCents());
       userWallet.setUpdateDate(LocalDateTime.now(ZONE_ID));
       walletRepository.save(userWallet);
   }
+
+  /**
+   * An initiative allows more purchases with the same budget when its rule has no maxTrx or a maxTrx greater than 1.
+   * Without a rule the current single-use behavior applies.
+   */
+  private boolean isMultiTransaction(String initiativeId) {
+      Optional<RewardRule.InitiativeConfig> initiativeConfig = rewardRuleRepository.findById(initiativeId)
+              .map(RewardRule::getInitiativeConfig);
+      if (initiativeConfig.isEmpty()) {
+          log.warn("[UPDATE_WALLET_FROM_TRANSACTION_CAPTURED] No reward rule found for initiativeId {}: closing the balance as single-use",
+                  initiativeId);
+          return false;
+      }
+      RewardRule.InitiativeConfig config = initiativeConfig.get();
+      RewardRule.TrxCount count = config.getTrxRule() == null ? null : config.getTrxRule().getTrxCount();
+      if (count != null && count.getTo() != null) {
+          long maxTrx = count.isToIncluded() ? count.getTo() : Math.max(0L, count.getTo() - 1);
+          return maxTrx > 1;
+      }
+      Long maxTrx = config.getMaxTrx();
+      return maxTrx == null || maxTrx > 1;
+  }
+
   private void updateWalletFromTransaction(
       String initiativeId,
       RewardTransactionDTO rewardTransactionDTO,
