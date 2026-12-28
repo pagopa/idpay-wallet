@@ -106,9 +106,8 @@ public class WalletUpdatesRepositoryImpl implements WalletUpdatesRepository {
 
         return mongoTemplate.findAndModify(
                 Query.query(
-                        Criteria.where(FIELD_INITIATIVE_ID).is(initiativeId).andOperator(
-                                Criteria.where(FIELD_USER_ID).is(userId)
-                        )
+                        Criteria.where(FIELD_INITIATIVE_ID).is(initiativeId).and(FIELD_USER_ID).is(userId)
+                                .and(FIELD_COUNTER_VERSION).lt(counterVersion)
                 ),
                 new Update().set(FIELD_AMOUNT_CENTS, amountCents)
                         .set(FIELD_ACCRUED_CENTS, accruedCents)
@@ -130,6 +129,7 @@ public class WalletUpdatesRepositoryImpl implements WalletUpdatesRepository {
         UpdateResult result = mongoTemplate.updateMulti(
                 Query.query(
                         Criteria.where(FIELD_INITIATIVE_ID).is(initiativeId).and(FIELD_FAMILY_ID).is(familyId)
+                                .and(FIELD_COUNTER_VERSION).lt(counterVersion)
                 ),
                 new Update()
                         .set(FIELD_AMOUNT_CENTS, amountCents)
@@ -139,6 +139,23 @@ public class WalletUpdatesRepositoryImpl implements WalletUpdatesRepository {
                 Wallet.class);
 
         return result.getModifiedCount() == result.getMatchedCount();
+    }
+
+    @Override
+    public void updateBalance(String initiativeId, String userId, Long amountCents, Long counterVersion) {
+        log.trace("[UPDATE_BALANCE] Updating Wallet [amount: {}, version: {}]", amountCents, counterVersion);
+
+        LocalDateTime now = LocalDateTime.now(ZONE_ID);
+        mongoTemplate.updateFirst(
+                Query.query(
+                        Criteria.where(FIELD_INITIATIVE_ID).is(initiativeId).and(FIELD_USER_ID).is(userId)
+                                .and(FIELD_COUNTER_VERSION).lt(counterVersion)),
+                new Update()
+                        .set(FIELD_AMOUNT_CENTS, amountCents)
+                        .set(FIELD_LAST_COUNTER_UPDATE, now)
+                        .set(FIELD_UPDATE_DATE, now)
+                        .set(FIELD_COUNTER_VERSION, counterVersion),
+                Wallet.class);
     }
 
     @Override
