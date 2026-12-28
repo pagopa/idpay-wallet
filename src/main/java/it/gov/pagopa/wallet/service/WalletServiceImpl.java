@@ -5,16 +5,15 @@ import it.gov.pagopa.wallet.connector.InitiativeRestConnector;
 import it.gov.pagopa.wallet.connector.OnboardingRestConnector;
 import it.gov.pagopa.wallet.connector.PaymentInstrumentRestConnector;
 import it.gov.pagopa.wallet.connector.PaymentRestConnector;
-import it.gov.pagopa.wallet.connector.RewardCalculatorRestConnector;
 import it.gov.pagopa.wallet.constants.WalletConstants;
 import it.gov.pagopa.wallet.dto.*;
 import it.gov.pagopa.wallet.dto.mapper.TimelineMapper;
 import it.gov.pagopa.wallet.dto.mapper.WalletMapper;
 import it.gov.pagopa.wallet.dto.initiative.InitiativeDTO;
 import it.gov.pagopa.wallet.dto.initiative.InitiativeGeneralDTO;
+import it.gov.pagopa.wallet.dto.payment.BeneficiaryBudgetInitializationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeCreationRequest;
 import it.gov.pagopa.wallet.dto.payment.TransactionBarCodeEnrichedResponse;
-import it.gov.pagopa.wallet.dto.reward.BeneficiaryCounterRequestDTO;
 import it.gov.pagopa.wallet.enums.BeneficiaryType;
 import it.gov.pagopa.wallet.enums.ChannelTransaction;
 import it.gov.pagopa.wallet.enums.SyncTrxStatus;
@@ -66,7 +65,6 @@ public class WalletServiceImpl implements WalletService {
   private final WalletRepository walletRepository;
   private final WalletUpdatesRepository walletUpdatesRepository;
   private final PaymentInstrumentRestConnector paymentInstrumentRestConnector;
-  private final RewardCalculatorRestConnector rewardCalculatorRestConnector;
   private final PaymentRestConnector paymentRestConnector;
   private final OnboardingRestConnector onboardingRestConnector;
   private final InitiativeRestConnector initiativeRestConnector;
@@ -93,7 +91,6 @@ public class WalletServiceImpl implements WalletService {
     public WalletServiceImpl(WalletRepository walletRepository,
                              WalletUpdatesRepository walletUpdatesRepository,
                              PaymentInstrumentRestConnector paymentInstrumentRestConnector,
-                             RewardCalculatorRestConnector rewardCalculatorRestConnector,
                              PaymentRestConnector  paymentRestConnector,
                              OnboardingRestConnector onboardingRestConnector,
                              InitiativeRestConnector initiativeRestConnector,
@@ -118,7 +115,6 @@ public class WalletServiceImpl implements WalletService {
     this.walletRepository = walletRepository;
     this.walletUpdatesRepository = walletUpdatesRepository;
     this.paymentInstrumentRestConnector = paymentInstrumentRestConnector;
-    this.rewardCalculatorRestConnector = rewardCalculatorRestConnector;
     this.paymentRestConnector = paymentRestConnector;
     this.onboardingRestConnector = onboardingRestConnector;
     this.initiativeRestConnector = initiativeRestConnector;
@@ -425,14 +421,7 @@ public class WalletServiceImpl implements WalletService {
 
   @Override
   public void createWallet(EvaluationDTO evaluationDTO) {
-    String sanitizedUserId = sanitizeString(evaluationDTO.getUserId());
-    String sanitizedInitiativeId = sanitizeString(evaluationDTO.getInitiativeId());
-    String sanitizedStatus = sanitizeString(evaluationDTO.getStatus());
-    log.info(
-        "[CREATE_WALLET] EvaluationDTO received. userId: {}; initiativeId: {}; status: {}",
-        sanitizedUserId,
-        sanitizedInitiativeId,
-        sanitizedStatus);
+    log.info("[CREATE_WALLET] EvaluationDTO received");
 
     long startTime = System.currentTimeMillis();
 
@@ -446,11 +435,8 @@ public class WalletServiceImpl implements WalletService {
 //        || WalletConstants.STATUS_JOINED.equals(evaluationDTO.getStatus())
     ) {
 
-      BeneficiaryCounterRequestDTO counterRequest = new BeneficiaryCounterRequestDTO(evaluationDTO.getBeneficiaryBudgetCents(), evaluationDTO.getFamilyId());
-      rewardCalculatorRestConnector.createOnboardingCounters(
-          sanitizedInitiativeId, sanitizedUserId, counterRequest);
-
       Wallet wallet = walletMapper.map(evaluationDTO);
+      initializeBeneficiaryBudget(evaluationDTO);
 
       /**  commened to avoid rewrite due o he re-onboarding
       if (evaluationDTO.getFamilyId() != null) {
@@ -490,6 +476,15 @@ public class WalletServiceImpl implements WalletService {
     }
 
     performanceLog(startTime, "CREATE_WALLET");
+  }
+
+  private void initializeBeneficiaryBudget(EvaluationDTO evaluation) {
+    String initiativeId = evaluation.getInitiativeId();
+    String userId = evaluation.getUserId();
+    Long initialAmountCents = evaluation.getBeneficiaryBudgetCents();
+    paymentRestConnector.initializeBeneficiaryBudget(
+        new BeneficiaryBudgetInitializationRequest(
+            initiativeId, userId, evaluation.getFamilyId(), initialAmountCents));
   }
 
   @Override
